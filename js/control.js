@@ -141,6 +141,7 @@ export function initControl() {
     byId("valveToggle").addEventListener("click", () => {
       if (sending) return;
       valveOpen = !valveOpen;
+      valveClickAt = Date.now();
       renderControls();
       sendControlCommand();
     });
@@ -152,11 +153,14 @@ export function initControl() {
   let pumpClickAt = 0;
   const PUMP_SYNC_HOLD_MS = 20000; // maks. tunggu alat melapor setelah klik
   let autoAktif = false; // true = alat mode otomatis & denyutnya segar
+  let valveClickAt = 0;
+  const VALVE_SYNC_HOLD_MS = 10000; // setelah klik, tunggu alat melapor posisi baru
   let faseSebelumnya = null; // untuk mendeteksi awal siklus
 
   // Kondisi NYATA alat (denyut tiap 5 dtk di tabel devices): pompa, valve,
-  // float switch. Di mode otomatis panel tangki mengikuti kondisi ini, dan
-  // float switch HIGH (chamber penuh) langsung melompatkan level ke 100%.
+  // float switch. Toggle valve mengikuti posisi asli di semua mode; pompa dan
+  // level mengikuti di mode otomatis (pompa manual: syncPumpStatus). Float
+  // switch HIGH (chamber penuh) langsung melompatkan level ke 100%.
   async function syncKondisiAlat() {
     if (!byId("pumpToggle")) return;
     try {
@@ -181,12 +185,16 @@ export function initControl() {
           level = 0;
         faseSebelumnya = data.fase;
         if (data.pompa_nyala !== null) pumpOn = data.pompa_nyala;
-        if (data.valve_buka !== null) valveOpen = data.valve_buka;
         setControlStatus(
           "MODE OTOMATIS: tampilan mengikuti kondisi alat",
           false,
         );
       }
+      if (
+        data.valve_buka !== null &&
+        (autoAktif || Date.now() - valveClickAt >= VALVE_SYNC_HOLD_MS)
+      )
+        valveOpen = data.valve_buka;
       if (data.float_high === true) level = 100;
       renderControls();
       renderLevel();
@@ -277,6 +285,8 @@ export function initControl() {
       if (sending) return;
       pumpOn = !pumpOn;
       pumpClickAt = Date.now();
+      // Klik pompa saat otomatis = pindah ke manual; valve ikut ditutup.
+      if (autoAktif) valveOpen = false;
       renderControls();
       sendControlCommand();
     });

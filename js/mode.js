@@ -1,8 +1,8 @@
 // ---------- Pilih mode operasi (params.mode di device_commands type=control) ----------
 // Alat membaca baris control TERBARU. Pindah mode = insert baris
-// baru dengan mode yang dipilih. valve_cmd dibawa dari baris terakhir
-// (supaya valve tidak bergerak karena pindah mode) dan pump_cmd
-// "berhenti" (aman).
+// baru dengan mode yang dipilih, pump_cmd "berhenti" (aman). Pindah dari
+// OTOMATIS ke MANUAL: valve_cmd "tutup" (alat juga menutup valve). Selain itu
+// valve_cmd dibawa dari baris terakhir.
 import { supabase, DEVICE_ID, el } from "./core.js";
 
 export function initMode() {
@@ -59,7 +59,10 @@ export function initMode() {
         status: "aktif",
         params: {
           mode: modeBaru,
-          valve_cmd: terakhir?.params?.valve_cmd || "tutup",
+          valve_cmd:
+            modeBaru === "manual" && terakhir?.params?.mode === "otomatis"
+              ? "tutup"
+              : terakhir?.params?.valve_cmd || "tutup",
           pump_cmd: "berhenti",
         },
       });
