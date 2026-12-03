@@ -37,7 +37,7 @@ static bool sedangDiTengahSiklusOtomatisPanjang() {
 }
 // Dipanggil tiap loop(): kalau lagi macet di siklus otomatis DAN Supabase
 // bilang mode sudah "manual", langsung potong siklus otomatis saat itu juga
-// (pompa dimatikan demi aman) dan pindah ke mode manual -- supaya command
+// (pompa dimatikan dan valve ditutup) dan pindah ke mode manual -- supaya command
 // dari web tidak nunggu siklus otomatis selesai/macet dulu.
 
 void cekOverrideManualDariWeb() {
@@ -52,8 +52,8 @@ void cekOverrideManualDariWeb() {
   if (k.ok && k.mode != "otomatis") {
     Serial.println(F("\n[OVERRIDE] Mode MANUAL terdeteksi dari web -> memotong "
                      "siklus otomatis."));
-    pompaOff();
     modeOtomatis = false;
+    keluarDariOtomatis(k.id);
     state = STATE_M_BACA_PERINTAH;
   }
 }

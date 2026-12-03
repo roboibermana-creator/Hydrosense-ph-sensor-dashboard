@@ -39,6 +39,17 @@ void Valve_Controller::begin() {
   digitalWrite(VALVE1_OPEN_PIN, V1_OFF);
   digitalWrite(VALVE1_CLOSE_PIN, V1_OFF);
 
+  // Tutup valve SETIAP boot: posisi fisik sebelum restart / mati listrik tidak
+  // diketahui, dan dashboard melaporkannya "tutup". Tidak lewat closeValve1()
+  // karena debounce-nya menolak perintah di detik-detik awal boot. Relay
+  // dimatikan update() setelah VALVE_TRAVEL_MS.
+  digitalWrite(VALVE1_CLOSE_PIN, V1_ON);
+  valve1Status = false;
+  waktuAksiTerakhir = millis();
+  waktuRelayNyala = waktuAksiTerakhir;
+  relayAktif = true;
+  Serial.println("✓ Valve 1 CLOSING (boot)");
+
   Serial.println("✓ Actuators Ready");
 }
 

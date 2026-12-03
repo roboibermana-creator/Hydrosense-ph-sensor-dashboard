@@ -110,5 +110,8 @@ void tolakPerintahDenganAlert();
 void jalankanPerintahPompaValve();
 void terimaKontrolAwal(
     KontrolManual k); // dipakai STATE_A_BACA_MODE supaya tidak fetch dobel
+// Dipanggil saat pindah dari otomatis ke manual: pompa mati, valve ditutup.
+// idBaris = baris control web yang memicu perpindahan.
+void keluarDariOtomatis(long idBaris);
 
 #endif // MODES_H

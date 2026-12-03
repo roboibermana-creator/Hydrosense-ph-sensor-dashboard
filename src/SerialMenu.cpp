@@ -190,6 +190,19 @@ void prosesPerintahSerial(char command) {
                   (double)kolamMaxAirCm(), (double)kolamMinAirCm());
     float cm;
     // Maksimum dulu supaya batas minimal baru divalidasi terhadap maksimum yang baru.
+    Serial.printf("[KOLAM] Radar: %s | Alarm pompa: %s\n",
+                  kolamPakaiRadar() ? "DIPAKAI" : "TIDAK dipakai",
+                  kolamAlarmAktif() ? kolamAlarmTeks() : "tidak ada");
+    float pil;
+    if (bacaAngkaSerial("[KOLAM] Pakai radar? 1=ya, 0=tidak (kosong = lewati): ", pil)) {
+      kolamSetPakaiRadar(pil >= 0.5f);
+      Serial.printf("[KOLAM] Radar sekarang: %s\n", pil >= 0.5f ? "DIPAKAI" : "TIDAK dipakai");
+    }
+    if (kolamAlarmAktif() &&
+        bacaAngkaSerial("[KOLAM] Hapus alarm pompa? 1=ya (kosong = biarkan): ", pil) && pil >= 0.5f) {
+      kolamAlarmReset();
+      Serial.println(F("[KOLAM] Alarm pompa dihapus."));
+    }
     if (bacaAngkaSerial("[KOLAM] Tinggi MAKSIMUM baru (cm, jarak sensor-dasar; kosong = lewati): ", cm)) {
       if (kolamSetMaxAirCm(cm))
         Serial.printf("[KOLAM] Disimpan: tinggi maksimum %.1f cm\n", (double)cm);

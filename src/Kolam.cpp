@@ -77,6 +77,44 @@ bool kolamSetMaxAirCm(float cm) {
   return true;
 }
 
+// ---- Opsi radar: mati = siklus TIDAK memeriksa tinggi air kolam (jaga-jaga bacaan radar aneh).
+static bool pakaiRadar = true;
+static bool radarDimuat = false;
+bool kolamPakaiRadar() {
+  if (!radarDimuat) {
+    radarDimuat = true;
+    Preferences p;
+    if (p.begin("kolam", true)) {
+      pakaiRadar = p.getBool("pakairadar", true);
+      p.end();
+    }
+  }
+  return pakaiRadar;
+}
+bool kolamSetPakaiRadar(bool aktif) {
+  kolamPakaiRadar();
+  Preferences p;
+  if (!p.begin("kolam", false))
+    return false;
+  p.putBool("pakairadar", aktif);
+  p.end();
+  pakaiRadar = aktif;
+  cekTerakhirMs = 0;
+  if (!aktif) {
+    ditolak = false;
+    teks = "";
+    hasilTerakhir = true;
+  }
+  return true;
+}
+
+// ---- Alarm pompa: pompa jalan sampai batas waktu tapi float switch tidak HIGH.
+static const char *alarmTeks = "";
+void kolamAlarmSet(const char *pesan) { alarmTeks = pesan; }
+bool kolamAlarmAktif() { return alarmTeks[0] != 0; }
+const char *kolamAlarmTeks() { return alarmTeks; }
+void kolamAlarmReset() { alarmTeks = ""; }
+
 bool kolamDitolak() { return ditolak; }
 const char *kolamStatusTeks() { return teks; }
 
@@ -84,6 +122,8 @@ bool kolamBolehSiklus() {
 #if !KOLAM_CEK_AKTIF
   return true;
 #else
+  if (!kolamPakaiRadar())
+    return true; // tanpa radar: tinggi air tidak diperiksa
   // Dipanggil tiap putaran loop: ukur paling sering tiap 3 detik, selebihnya pakai hasil terakhir.
   if (cekTerakhirMs != 0 && millis() - cekTerakhirMs < 3000UL)
     return hasilTerakhir;

@@ -1,5 +1,7 @@
 // Lane "Mode Manual" (state_machine.workflow.json):
 //   Poll DB -> Aman? -> Eksekusi -> Kirim Hasil -> (kembali ke Poll DB)
+#include "Kolam.h"
+#include "Logika.h"
 #include "Modes.h"
 #include "Pompa.h"
 
@@ -30,6 +32,33 @@ static unsigned long pompaManualMulai = 0;   // 0 = pompa sedang mati
 static unsigned long pollSuksesTerakhir = 0; // millis() fetch command terakhir yang berhasil
 static bool kunciPengamanPompa = false;      // true = pompa terkunci OFF sampai command diulang
 
+// Tutup paksa valve setelah keluar dari otomatis (lihat keluarDariOtomatis).
+static bool tutupValveTertunda = false;
+static long idCommandTanpaValve = -1; // valve_cmd di baris ini diabaikan
+static unsigned long tutupDicobaTerakhir = 0;
+
+// valveTutup() menolak kalau motor baru saja digerakkan -> dicoba lagi tiap 1
+// detik, tidak bergantung pada jaringan.
+static void tutupValveBilaTertunda() {
+  if (!tutupValveTertunda || millis() - tutupDicobaTerakhir < 1000UL)
+    return;
+  tutupDicobaTerakhir = millis();
+  if (valveTutup()) {
+    tutupValveTertunda = false;
+    valveTerakhirDieksekusi = "tutup";
+    Serial.println(F("[MODE] Keluar dari otomatis -> valve ditutup."));
+  }
+}
+
+void keluarDariOtomatis(long idBaris) {
+  pompaOff();
+  kolamAlarmReset(); // pindah mode = operator sudah turun tangan
+  tutupValveTertunda = true;
+  idCommandTanpaValve = idBaris;
+  tutupDicobaTerakhir = millis() - 1000UL; // percobaan pertama langsung
+  tutupValveBilaTertunda();
+}
+
 static void periksaPengamanPompaManual() {
   if (!pumpState) {
     pompaManualMulai = 0;
@@ -54,6 +83,7 @@ static void periksaPengamanPompaManual() {
 
 void handleModeManual() {
   periksaPengamanPompaManual();
+  tutupValveBilaTertunda();
   // KUNCI MUTLAK: float switch HIGH -> pompa langsung dimatikan SEKARANG,
   // tidak menunggu siklus poll perintah (INTERVAL_POLL_MS). Selama float
   // HIGH, pompa tetap terkunci OFF walau command web = "jalan".
@@ -88,8 +118,9 @@ void handleModeManual() {
 // poll berikutnya menunggu penuh INTERVAL_POLL_MS (bukan langsung fetch lagi).
 //
 // SAFETY BOOT: command yang SUDAH ada di Supabase saat boot TIDAK dieksekusi
-// (aktuator diam, pompa dianggap berhenti). Baru bergerak saat ada command
-// BARU (id baris lebih besar) dari dashboard. Boot hanya untuk WiFi/jaringan.
+// (pompa dianggap berhenti, valve tidak mengikuti command itu). Baru bergerak
+// mengikuti web saat ada command BARU (id baris lebih besar) dari dashboard.
+// Satu-satunya gerakan saat boot: valve ditutup (Valve_Controller::begin()).
 void terimaKontrolAwal(KontrolManual k) {
   if (!k.ok)
     return;
@@ -139,7 +170,10 @@ void jalankanPerintahPompaValve() {
     idCommandBoot = perintahTerakhir.id; // fetch awal gagal: command pertama = baseline
   if (perintahTerakhir.id != idCommandBoot)
     tahanAktuatorBoot = false; // ada command baru dari dashboard
-  if (!tahanAktuatorBoot && perintahTerakhir.valveCmd != valveTerakhirDieksekusi) {
+  if (!tahanAktuatorBoot &&
+      bolehPerintahValve(tutupValveTertunda, perintahTerakhir.id,
+                         idCommandTanpaValve,
+                         perintahTerakhir.valveCmd != valveTerakhirDieksekusi)) {
     bool berhasil =
         (perintahTerakhir.valveCmd == "buka") ? valveBuka() : valveTutup();
     if (berhasil)
