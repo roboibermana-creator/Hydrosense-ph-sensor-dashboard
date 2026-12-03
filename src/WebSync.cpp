@@ -245,6 +245,10 @@ void cekMinAirDariWeb() {
     return;
   terakhir = millis();
   pernah = true;
+  bool radar = true, adaRadar = false;
+  if (bacaPakaiRadarDariSupabase(radar, adaRadar) && adaRadar &&
+      radar != kolamPakaiRadar() && kolamSetPakaiRadar(radar))
+    Serial.printf("[KOLAM] Radar diubah dari web -> %s\n", radar ? "DIPAKAI" : "TIDAK dipakai");
   float mn = 0, mx = 0;
   bool adaMn, adaMx;
   if (!bacaBatasAirDariSupabase(mn, adaMn, mx, adaMx))

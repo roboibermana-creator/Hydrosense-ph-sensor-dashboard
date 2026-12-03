@@ -686,6 +686,38 @@ bool bacaBatasAirDariSupabase(float &minCm, bool &adaMin, float &maxCm, bool &ad
   return ok;
 }
 
+bool bacaPakaiRadarDariSupabase(bool &pakai, bool &ada) {
+  ada = false;
+  if (!internetSiap())
+    return false;
+  HttpKlien http;
+  String url = String(SUPABASE_URL) +
+               "/rest/v1/devices?project=eq.hydrosense&select=pakai_radar&name=eq." +
+               String(DEVICE_ID) + "&limit=1";
+  http.begin(url);
+  konfigurasiTimeoutHttp(http);
+  http.addHeader("apikey", SUPABASE_API_KEY);
+  http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
+  bool ok = false;
+  int kodeHttp = http.GET();
+  if (kodeHttp == 200) {
+    StaticJsonDocument<128> doc;
+    if (!deserializeJson(doc, http.getString()) && doc.is<JsonArray>() && doc.size() > 0) {
+      JsonObject b = doc[0];
+      if (!b["pakai_radar"].isNull()) {
+        pakai = b["pakai_radar"].as<bool>();
+        ada = true;
+      }
+      ok = true;
+    }
+  } else {
+    Serial.printf("[KOLAM] GET devices (pakai_radar) gagal, HTTP %d (migrasi 0016 sudah dijalankan?)\n",
+                  kodeHttp);
+  }
+  http.end();
+  return ok;
+}
+
 PerintahKalibrasiPh
 bacaPerintahKalibrasiPhDariSupabase(long idTerakhirDiproses) {
   PerintahKalibrasiPh hasil;
