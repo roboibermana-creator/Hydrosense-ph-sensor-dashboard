@@ -86,5 +86,52 @@ export function initMinAir() {
     }
   });
 
-  muat();
+  // ---- Pilihan radar (devices.pakai_radar, migrasi 0016) ----
+  const tampilRadar = (v) =>
+    (el("radarNow").textContent =
+      v === null ? "bawaan alat" : v ? "DENGAN radar" : "TANPA radar");
+  async function muatRadar() {
+    const { data, error } = await supabase
+      .from("devices")
+      .select("pakai_radar")
+      .eq("project", "hydrosense")
+      .eq("name", DEVICE_ID)
+      .maybeSingle();
+    if (error) {
+      el("radarNow").textContent = "--";
+      log(
+        /pakai_radar/.test(error.message)
+          ? "Kolom radar belum ada: jalankan migrasi 0016 di Supabase."
+          : "Gagal memuat pilihan radar: " + error.message,
+        true,
+      );
+      return;
+    }
+    const v = data && data.pakai_radar != null ? !!data.pakai_radar : null;
+    tampilRadar(v);
+    if (v !== null) el("selectPakaiRadar").value = v ? "1" : "0";
+  }
+  el("btnSimpanRadar").addEventListener("click", async () => {
+    const pakai = el("selectPakaiRadar").value === "1";
+    const btn = el("btnSimpanRadar");
+    btn.disabled = true;
+    try {
+      const { data, error } = await supabase
+        .from("devices")
+        .update({ pakai_radar: pakai })
+        .eq("project", "hydrosense")
+        .eq("name", DEVICE_ID)
+        .select("name");
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error("baris alat tidak ditemukan di tabel devices");
+      tampilRadar(pakai);
+      log(`Tersimpan: ${pakai ? "dengan" : "tanpa"} radar. Alat membaca perubahan dalam sekitar 30 detik.`, false);
+    } catch (err) {
+      log("Gagal menyimpan radar: " + err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  muat().then(muatRadar);
 }
