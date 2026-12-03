@@ -1,6 +1,7 @@
 // Lane "Inisialisasi" (state_machine.workflow.json):
 //   Boot -> Cek Koneksi -> Cek Stop -> Mode? -> (Otomatis | Manual | Stopped)
 #include "App.h"
+#include "Logika.h"
 
 static bool wifiSudahDilaporkan =
     false; // supaya "WiFi tersambung!" cuma dicetak sekali
@@ -91,18 +92,43 @@ void handleInisialisasi() {
     // Satu fetch dipakai buat dua hal (cek mode DAN, kalau manual,
     // langsung eksekusi command-nya) -- sebelumnya ini 2 HTTP request
     // terpisah balapan minta data yang sama, buang-buang waktu TLS handshake.
-    KontrolManual k = bacaKontrolDariSupabase();
 #if FORCE_MODE_MANUAL
     modeOtomatis = false; // dikunci manual (lihat Config.h)
+    terimaKontrolAwal(bacaKontrolDariSupabase());
+    state = STATE_M_BACA_PERINTAH;
 #else
-    // Fetch gagal -> tetap MANUAL (diam). Dulu gagal = otomatis, sehingga
-    // gangguan jaringan sesaat bisa menyalakan siklus otomatis sendiri.
-    modeOtomatis = k.ok && k.mode == "otomatis";
-#endif
-    if (!modeOtomatis) {
-      terimaKontrolAwal(k); // eksekusi langsung, tanpa fetch ulang
+    // Setelah gagal baca, beri jeda 2 detik sebelum mencoba lagi.
+    static unsigned long gagalBacaTerakhir = 0; // 0 = bacaan terakhir berhasil
+    if (gagalBacaTerakhir != 0 && millis() - gagalBacaTerakhir < 2000UL)
+      break;
+    KontrolManual k = bacaKontrolDariSupabase();
+    // Bacaan pertama setelah boot bukan "keluar dari otomatis": alat belum
+    // pernah menjalankan mode apa pun (valve sudah ditutup saat boot).
+    static bool modeDiketahui = false;
+    AksiMode aksi = aksiBacaMode(k.ok, k.mode == "otomatis",
+                                 modeDiketahui && modeOtomatis);
+    if (aksi == AKSI_TAHAN) {
+      // Mode tidak diketahui (jaringan putus): mode TIDAK diubah, siklus baru
+      // ditunda sampai mode berhasil dibaca. Jadwal tidak direset.
+      static unsigned long logTerakhir = 0;
+      if (gagalBacaTerakhir == 0 || millis() - logTerakhir > 30000UL) {
+        logTerakhir = millis();
+        Serial.println(F("[MODE] Mode dari web tidak terbaca -> menunggu, "
+                         "mode tidak diubah."));
+      }
+      gagalBacaTerakhir = millis() | 1UL;
+      state = STATE_A_CEK_STOP;
+      break;
     }
+    gagalBacaTerakhir = 0;
+    modeDiketahui = true;
+    modeOtomatis = aksi == AKSI_OTOMATIS;
+    if (aksi == AKSI_KELUAR_OTOMATIS)
+      keluarDariOtomatis(k.id);
+    if (!modeOtomatis)
+      terimaKontrolAwal(k); // eksekusi langsung, tanpa fetch ulang
     state = modeOtomatis ? STATE_AUTO_BACA_LEVEL : STATE_M_BACA_PERINTAH;
+#endif
     break;
   }
   case STATE_STOPPED:

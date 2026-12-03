@@ -21,3 +21,14 @@ bool kolamSetMinAirCm(float cm); // false bila di luar 0..tinggi maksimum
 // distance_cm dari level%. Default = TANK_HEIGHT_CM. Bisa diubah dari Serial 'J' / dashboard.
 float kolamMaxAirCm();
 bool kolamSetMaxAirCm(float cm); // false bila di luar 10..RADAR_RANGE_CM atau di bawah minimal
+
+// Opsi radar (NVS). false = siklus otomatis tidak memeriksa tinggi air kolam.
+bool kolamPakaiRadar();
+bool kolamSetPakaiRadar(bool aktif);
+
+// Alarm pompa (air tidak ada / pompa rusak): selama aktif, siklus otomatis tidak dimulai.
+// Dihapus saat keluar dari mode otomatis atau lewat Serial 'J'.
+void kolamAlarmSet(const char *pesan);
+bool kolamAlarmAktif();
+const char *kolamAlarmTeks();
+void kolamAlarmReset();

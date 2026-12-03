@@ -1,6 +1,7 @@
 #include "Level_Sensor.h"
 #include "Config.h"
 #include "Kolam.h"
+#include "Logika.h"
 
 float thLow = 20.0;
 float thHigh = 80.0;
@@ -34,13 +35,13 @@ void readTankSensor(float &levelPercent, float &distanceCm, float &currentMa) {
   sensorOk = rawMa >= 3.6f && rawMa <= 21.0f; // di luar ini = loop putus / sensor rusak
   currentMa = constrain(rawMa, I_MIN_MA, I_MAX_MA);
 
-  levelPercent = (currentMa - I_MIN_MA) / (I_MAX_MA - I_MIN_MA) * 100.0;
-  if (SENSOR_INVERTED) {
-    levelPercent = 100.0 - levelPercent;
-  }
-  levelPercent = constrain(levelPercent, 0.0, 100.0);
-
-  distanceCm = kolamMaxAirCm() * (1.0 - levelPercent / 100.0);
+  // Level% relatif terhadap tinggi maksimum (jarak sensor ke dasar kolam),
+  // bukan terhadap rentang radar.
+  const float maksCm = kolamMaxAirCm();
+  const float tinggiCm = tinggiAirCm(currentMa, I_MIN_MA, I_MAX_MA,
+                                     RADAR_RANGE_CM, maksCm, SENSOR_INVERTED);
+  levelPercent = tinggiCm / maksCm * 100.0f;
+  distanceCm = maksCm - tinggiCm;
 }
 
 

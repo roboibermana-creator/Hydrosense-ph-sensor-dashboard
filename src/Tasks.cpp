@@ -196,6 +196,8 @@ static void taskHeartbeat(void *) {
     // Siklus ditolak gerbang air kolam: kabarkan alasannya ke dashboard lewat kolom fase.
     if (!siklusJalan && kolamDitolak())
       fase = kolamStatusTeks();
+    if (!siklusJalan && kolamAlarmAktif())
+      fase = kolamAlarmTeks();
     kirimHeartbeatKeSupabase("otomatis", fase, sisa, pumpState, valveTerbuka(),
                              bacaFloatSwitch());
   }

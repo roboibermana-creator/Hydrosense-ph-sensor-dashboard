@@ -45,6 +45,17 @@ void handleModeOtomatis() {
     // Siklus pertama langsung jalan begitu mode otomatis aktif atau jadwal
     // baru disimpan; berikutnya setelah jedaSiklusMs sejak siklus sebelumnya
     // SELESAI (waktuSiklusMulai di-set saat valve menutup, ModeKuras.cpp).
+    // ALARM: siklus sebelumnya gagal mengisi (air tidak ada / pompa rusak) -> tidak
+    // ada siklus baru sampai alarm dihapus. Putar lewat cek stop/mode tiap 2 dtk.
+    if (kolamAlarmAktif()) {
+      static unsigned long timerAlarm = 0;
+      pompaOff();
+      if (millis() - timerAlarm < 2000)
+        break;
+      timerAlarm = millis();
+      state = STATE_A_CEK_STOP;
+      break;
+    }
     bool waktunya =
         siklusPertama || (millis() - waktuSiklusMulai >= jedaSiklusMs);
     if (!waktunya) {
@@ -119,13 +130,15 @@ void handleModeOtomatis() {
       timerStabilisasiMulai = millis();
       state = STATE_AUTO_STABILISASI;
     } else if (timeout) {
-      // Waktu pompa dari jadwal habis = akhir fase isi yang normal (bukan
-      // error); lanjut ke stabilisasi dan pengukuran.
+      // Pompa sudah jalan sepanjang batas waktu tapi float switch tidak pernah HIGH:
+      // air tidak ada / pompa rusak. Hentikan, pasang alarm, siklus berikutnya ditahan.
       pompaOff();
-      Serial.println(F("[JADWAL] Waktu pompa habis sebelum float switch HIGH "
-                       "-> lanjut stabilisasi"));
-      timerStabilisasiMulai = millis();
-      state = STATE_AUTO_STABILISASI;
+      kolamAlarmSet("ALARM: air tidak ada / pompa rusak (float switch tidak "
+                    "penuh) - siklus otomatis dihentikan");
+      tampilkanError(kolamAlarmTeks());
+      kirimStatusErrorKeAPI(0);
+      waktuSiklusMulai = millis();
+      state = STATE_A_CEK_STOP;
     }
     break;
   }

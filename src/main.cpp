@@ -102,7 +102,7 @@ void setup() {
   // Sebelumnya pumpBegin() baru jalan setelah blink LED + tunggu Serial
   // (hingga ~4 detik), jadi pompa sempat menyala di jendela itu.
   pumpBegin();
-  valveController.begin(); // valve juga dimatikan sedini mungkin
+  valveController.begin(); // pin valve disiapkan, lalu valve ditutup
   // DIAGNOSTIK: kedipkan LED error SEBELUM apapun lain (termasuk sebelum
   // Serial.begin) supaya kelihatan fisik dari LED apakah board benar-benar
   // boot/jalan, independen dari Serial/USB CDC yang bermasalah.

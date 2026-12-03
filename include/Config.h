@@ -175,7 +175,8 @@ const float SENSE_RESISTOR_OHM = 120.0;
 const float V_ADC_MAKS_V = 3.1;     // batas atas baca ADC (jangan lebih dari ~3,3 V)
 const float RADAR_RANGE_CM = 500.0; // rentang ukur radar: 4-20 mA = 0..5 m
 // Jarak sensor ke dasar kolam = tinggi air maksimum yang dihitung. Sementara = rentang radar (5 m);
-// kecilkan bila sensor dipasang lebih rendah / dasar kolam lebih dekat dari 5 m.
+// sesuaikan dengan tinggi pasang sebenarnya lewat dashboard / Serial 'J' (tidak perlu upload ulang).
+// RADAR_RANGE_CM harus tetap sama dengan rentang yang diset di transmitter radar.
 const float TANK_HEIGHT_CM = RADAR_RANGE_CM;
 const bool SENSOR_INVERTED = true;
 
@@ -183,7 +184,8 @@ const bool SENSOR_INVERTED = true;
 // Sebelum siklus otomatis dimulai, tinggi air kolam diukur. Kurang dari batas ini = siklus DITOLAK
 // (pompa tidak dinyalakan), dashboard menampilkan "air kolam kering", dan dicek lagi tiap beberapa
 // detik sampai air naik. Logika siklus yang lama TIDAK diubah; ini hanya syarat tambahan di awalnya.
-// Tinggi air = level% x TANK_HEIGHT_CM (4-20 mA = 0..RADAR_RANGE_CM = 5 m; arah diatur SENSOR_INVERTED).
+// Tinggi air = tinggi maksimum - jarak radar (4-20 mA = jarak 0..RADAR_RANGE_CM = 5 m; arah diatur
+// SENSOR_INVERTED, rumus di Logika.h).
 // 0 = matikan gerbang ini.
 #define KOLAM_CEK_AKTIF 1
 const float KOLAM_MIN_AIR_CM = 20.0; // percobaan: >= 20 cm siklus jalan, di bawahnya ditolak

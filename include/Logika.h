@@ -1,0 +1,45 @@
+#pragma once
+// Aturan keputusan murni (tanpa Arduino) supaya bisa diuji saat kompilasi:
+// test/logika_test.cpp.
+
+// ---------------- Mode operasi ----------------
+enum AksiMode { AKSI_TAHAN, AKSI_OTOMATIS, AKSI_MANUAL, AKSI_KELUAR_OTOMATIS };
+
+constexpr AksiMode aksiBacaMode(bool bacaOk, bool webOtomatis,
+                                bool sedangOtomatis) {
+  // Gagal membaca web = mode tidak diketahui: jangan ganti mode dan jangan
+  // mulai siklus, coba baca lagi.
+  return !bacaOk          ? AKSI_TAHAN
+         : webOtomatis    ? AKSI_OTOMATIS
+         : sedangOtomatis ? AKSI_KELUAR_OTOMATIS
+                          : AKSI_MANUAL;
+}
+
+// ---------------- Tinggi air dari radar 4-20 mA ----------------
+// Keluaran radar mencakup 0..rentangCm. terbalik = keluaran adalah JARAK ke
+// permukaan air (tinggi air = maksimum - jarak); kalau tidak, keluaran adalah
+// tinggi air. maksCm = jarak sensor ke dasar kolam. Hasil dibatasi 0..maksCm.
+constexpr float batasi(float v, float bawah, float atas) {
+  return v < bawah ? bawah : v > atas ? atas : v;
+}
+
+constexpr float bacaanRadarCm(float arusMa, float iMinMa, float iMaksMa,
+                              float rentangCm) {
+  return (arusMa - iMinMa) / (iMaksMa - iMinMa) * rentangCm;
+}
+
+constexpr float tinggiAirCm(float arusMa, float iMinMa, float iMaksMa,
+                            float rentangCm, float maksCm, bool terbalik) {
+  return batasi(
+      terbalik ? maksCm - bacaanRadarCm(arusMa, iMinMa, iMaksMa, rentangCm)
+               : bacaanRadarCm(arusMa, iMinMa, iMaksMa, rentangCm),
+      0.0f, maksCm);
+}
+
+// ---------------- Valve di mode manual ----------------
+constexpr bool bolehPerintahValve(bool tutupTertunda, long idBaris,
+                                  long idDiabaikan, bool perintahBeda) {
+  // Setelah keluar dari otomatis valve ditutup paksa dulu, dan valve_cmd pada
+  // baris web yang memicu perpindahan diabaikan supaya tidak membukanya lagi.
+  return !tutupTertunda && idBaris != idDiabaikan && perintahBeda;
+}
