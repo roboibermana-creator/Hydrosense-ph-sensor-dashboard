@@ -4,6 +4,7 @@
 #include "SdQueue.h"
 #include <ArduinoJson.h>
 #include <math.h>
+#include <WiFiMulti.h>
 
 // Suhu dari sensor TSS (diisi Hardware.cpp, didefinisikan di main.cpp).
 extern float suhuTssTerakhir;
@@ -59,6 +60,15 @@ static void konfigurasiTimeoutHttp(HttpKlien &k) {
 // Cetak alasan putus WiFi (kode alasan standar ESP-IDF, mis. 200 = beacon
 // timeout/sinyal hilang, 201 = SSID tidak ditemukan, 15/202 = gagal
 // handshake/auth) supaya kelihatan penyebab putus-nyambung di Serial.
+// Daftar WiFi: utama + cadangan (pilih yang terlihat / paling kuat).
+static WiFiMulti wifiMulti;
+static void daftarkanWiFi() {
+  wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
+#ifdef WIFI_SSID2
+  wifiMulti.addAP(WIFI_SSID2, WIFI_PASSWORD2);
+#endif
+}
+
 static void logAlasanPutusWiFi(WiFiEvent_t event, WiFiEventInfo_t info) {
   if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
     Serial.printf("[WIFI] Putus, alasan=%d, RSSI terakhir=%d dBm\n",
@@ -88,7 +98,7 @@ static void taskWifiWatchdog(void *) {
                     (int)WiFi.status());
       WiFi.disconnect(false, false);
       vTaskDelay(pdMS_TO_TICKS(200));
-      WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+      wifiMulti.run();
       putusSejak = millis();
       backoff = min(backoff * 2, BACKOFF_MAX_MS);
     }
@@ -101,6 +111,7 @@ void connectWiFi() {
   WiFi.mode(WIFI_STA);
   if (!terkonfigurasi) {
     terkonfigurasi = true;
+    daftarkanWiFi();
     WiFi.persistent(false);       // jangan tulis kredensial ke flash tiap begin()
     WiFi.setAutoReconnect(true);  // sambung ulang otomatis kalau putus
     WiFi.setSleep(false);         // matikan power-save WiFi (sumber utama putus-nyambung)
@@ -113,7 +124,7 @@ void connectWiFi() {
     xTaskCreatePinnedToCore(taskWifiWatchdog, "wifiWd", 4096, nullptr, 1,
                             nullptr, 0);
   }
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  wifiMulti.run();
 }
 
 bool wifiTersambung() { return WiFi.status() == WL_CONNECTED; }
