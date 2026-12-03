@@ -130,6 +130,8 @@ struct JadwalOtomatis {
 JadwalOtomatis bacaJadwalOtomatisDariSupabase();
 // devices.min_air_cm & max_air_cm (batas tinggi air kolam dari dashboard); ada* = kolom berisi angka.
 bool bacaBatasAirDariSupabase(float &minCm, bool &adaMin, float &maxCm, bool &adaMax);
+// Pilihan radar dari dashboard (devices.pakai_radar). false = gagal baca; ada=false bila kolom NULL.
+bool bacaPakaiRadarDariSupabase(bool &pakai, bool &ada);
 
 // ========================= KALIBRASI HARDWARE TSS (two-point native) =========
 // Perintah step-by-step dari dashboard (menggantikan Modbus Poll manual --
