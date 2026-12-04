@@ -1359,6 +1359,18 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261127a"></script>
+    <dialog class="login-dialog" id="offlineDialog" aria-labelledby="offlineTitle">
+      <form method="dialog">
+        <h2 id="offlineTitle">Alat sedang offline</h2>
+        <p class="login-note">
+          Perintah pompa tidak dikirim karena alat tidak melapor dalam 20 detik
+          terakhir. Pastikan alat menyala dan terhubung internet, lalu coba lagi.
+        </p>
+        <div class="login-actions">
+          <button type="submit" class="primary">OK</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="js/main.js?v=20261204a"></script>
   </body>
 </html>
