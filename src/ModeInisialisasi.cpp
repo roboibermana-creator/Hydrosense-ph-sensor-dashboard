@@ -28,7 +28,7 @@ void handleInisialisasi() {
   case STATE_INIT:
     kalibrasiAwal();
 #if PAKAI_WIFI
-    connectWiFi();
+    jaringanMulai(); // kebijakan: GSM jalur utama, WiFi hanya diminta/cadangan (Network.cpp)
 #endif
 #if PAKAI_WIFI || PAKAI_GSM
     state = STATE_CEK_KONEKSI;
@@ -44,7 +44,7 @@ void handleInisialisasi() {
     if (millis() - timerRetryWifiTerakhir >= INTERVAL_RETRY_WIFI_MS) {
       timerRetryWifiTerakhir = millis();
       if (!internetSiap()) {
-#if PAKAI_WIFI
+#if PAKAI_WIFI && !PAKAI_GSM
         // JANGAN panggil connectWiFi() di sini: WiFi.begin() tiap 3 dtk
         // memotong proses auth yang sedang berjalan (hotspot butuh >3 dtk)
         // sehingga tidak pernah tersambung. Retry ditangani watchdog

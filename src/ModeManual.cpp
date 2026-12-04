@@ -134,7 +134,7 @@ void terimaKontrolAwal(KontrolManual k) {
 bool bacaPerintahManual() {
   // Throttle maksimal INTERVAL_POLL_MS supaya tidak spam HTTP tiap iterasi
   // loop().
-  if (millis() - timerPollTerakhir < INTERVAL_POLL_MS)
+  if (millis() - timerPollTerakhir < intervalJalur(1000, 3000, 3000))
     return false;
   timerPollTerakhir = millis();
 

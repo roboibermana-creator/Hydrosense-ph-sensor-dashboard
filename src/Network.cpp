@@ -62,6 +62,8 @@ static void konfigurasiTimeoutHttp(HttpKlien &k) {
 // handshake/auth) supaya kelihatan penyebab putus-nyambung di Serial.
 // Daftar WiFi: utama + cadangan (pilih yang terlihat / paling kuat).
 static WiFiMulti wifiMulti;
+// true = radio WiFi sedang dihidupkan oleh kebijakan jaringan (lihat taskKebijakanJaringan).
+static volatile bool wifiAktif = false;
 static void daftarkanWiFi() {
   wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
 #ifdef WIFI_SSID2
@@ -86,6 +88,11 @@ static void taskWifiWatchdog(void *) {
   uint32_t putusSejak = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
+    if (!wifiAktif) { // WiFi sengaja dimatikan (jalur utama GSM): jangan sambung ulang
+      putusSejak = 0;
+      backoff = BACKOFF_MIN_MS;
+      continue;
+    }
     if (WiFi.status() == WL_CONNECTED) {
       putusSejak = 0;
       backoff = BACKOFF_MIN_MS;
@@ -108,18 +115,20 @@ static void taskWifiWatchdog(void *) {
 void connectWiFi() {
   static bool terkonfigurasi = false;
   Serial.print("Menghubungkan ke WiFi...");
+  wifiAktif = true;
   WiFi.mode(WIFI_STA);
+  // Setelan radio diterapkan ulang tiap dihidupkan (WiFi.mode(WIFI_OFF) mereset sebagian).
+  WiFi.persistent(false);       // jangan tulis kredensial ke flash tiap begin()
+  WiFi.setAutoReconnect(true);  // sambung ulang otomatis kalau putus
+  WiFi.setSleep(false);         // matikan power-save WiFi (sumber utama putus-nyambung)
+  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  // Scan semua channel & pilih AP bersinyal terkuat (SSID korporat biasanya
+  // punya banyak AP; default hanya ambil AP pertama yang ketemu).
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   if (!terkonfigurasi) {
     terkonfigurasi = true;
     daftarkanWiFi();
-    WiFi.persistent(false);       // jangan tulis kredensial ke flash tiap begin()
-    WiFi.setAutoReconnect(true);  // sambung ulang otomatis kalau putus
-    WiFi.setSleep(false);         // matikan power-save WiFi (sumber utama putus-nyambung)
-    WiFi.setTxPower(WIFI_POWER_19_5dBm);
-    // Scan semua channel & pilih AP bersinyal terkuat (SSID korporat biasanya
-    // punya banyak AP; default hanya ambil AP pertama yang ketemu).
-    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
     WiFi.onEvent(logAlasanPutusWiFi);
     xTaskCreatePinnedToCore(taskWifiWatchdog, "wifiWd", 4096, nullptr, 1,
                             nullptr, 0);
@@ -127,7 +136,90 @@ void connectWiFi() {
   wifiMulti.run();
 }
 
-bool wifiTersambung() { return WiFi.status() == WL_CONNECTED; }
+// WiFi dianggap tersedia hanya bila kebijakan jaringan menghidupkannya DAN sudah tersambung.
+// Selama WiFi mati, HttpKlien otomatis memakai GSM.
+bool wifiTersambung() { return wifiAktif && WiFi.status() == WL_CONNECTED; }
+
+// ---------------- Kebijakan jaringan: GSM = jalur utama ----------------
+// WiFi TIDAK dipakai untuk request kecuali (a) dashboard memintanya lewat toggle di halaman
+// kalibrasi (devices.wifi_diminta), atau (b) data seluler tidak tersedia (modem tidak ada/putus
+// lebih dari WIFI_CADANGAN_SETELAH_MS) sehingga WiFi jadi jalur cadangan. Build tanpa GSM
+// (PAKAI_GSM 0) tetap memakai WiFi terus seperti sebelumnya.
+static volatile bool wifiDiminta = false;
+static const unsigned long WIFI_CADANGAN_SETELAH_MS = 60000UL;
+
+void setWifiDiminta(bool v) {
+  if (v != wifiDiminta)
+    Serial.printf("[JARINGAN] Dashboard %s WiFi\n", v ? "MEMINTA" : "melepas permintaan");
+  wifiDiminta = v;
+}
+bool wifiDimintaSekarang() { return wifiDiminta; }
+
+static bool wifiSebaiknyaAktif() {
+#if !PAKAI_WIFI
+  return false;
+#elif !PAKAI_GSM
+  return true;
+#else
+  static unsigned long gsmMatiSejak = 0; // 0 = GSM sedang tersambung
+  if (gsmSiap())
+    gsmMatiSejak = 0;
+  else if (gsmMatiSejak == 0)
+    gsmMatiSejak = millis() | 1UL;
+  // Permintaan WiFi hanya berlaku selama dashboard masih aktif (wizard_ping berubah): bila tab
+  // ditutup/toggle lupa dimatikan, WiFi mati sendiri dalam ~2,5 menit dan request kembali ke GSM.
+  if (wifiDiminta && wizardAktifSekarang())
+    return true;
+  return gsmMatiSejak != 0 && millis() - gsmMatiSejak >= WIFI_CADANGAN_SETELAH_MS;
+#endif
+}
+
+static void taskKebijakanJaringan(void *) {
+  for (;;) {
+    bool mau = wifiSebaiknyaAktif();
+    if (mau && !wifiAktif) {
+      Serial.printf("[JARINGAN] WiFi dinyalakan (%s)\n",
+                    wifiDiminta ? "diminta dashboard" : "cadangan: GSM tidak tersedia");
+      connectWiFi();
+    } else if (!mau && wifiAktif) {
+      Serial.println(F("[JARINGAN] WiFi dimatikan -> request lewat GSM"));
+      wifiAktif = false;
+      WiFi.disconnect(true, false);
+      WiFi.mode(WIFI_OFF);
+    }
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+}
+
+void jaringanMulai() {
+  static bool sudah = false;
+  if (sudah)
+    return;
+  sudah = true;
+  xTaskCreatePinnedToCore(taskKebijakanJaringan, "jaringan", 6144, nullptr, 1,
+                          nullptr, 0);
+}
+
+// ---------------- Jadwal request (hemat kuota) ----------------
+// Dashboard yang sedang dibuka di halaman kalibrasi/kontrol menulis devices.wizard_ping tiap ~45
+// dtk; alat mengetahuinya dari balasan heartbeat dan menganggap dashboard "aktif" selama
+// WIZARD_AKTIF_MS. Selama tidak aktif, poller sekunder lewat GSM diperlambat.
+static const unsigned long WIZARD_AKTIF_MS = 150000UL;
+static volatile unsigned long wizardAktifSampai = 0; // millis(); 0 = tidak aktif
+
+bool wizardAktifSekarang() {
+  unsigned long s = wizardAktifSampai;
+  return s != 0 && (long)(millis() - s) < 0;
+}
+
+// wifiMs: dipakai saat WiFi tersambung (tanpa kuota). gsmAktifMs: lewat GSM saat dashboard aktif.
+// gsmDiamMs: lewat GSM saat dashboard tidak dipakai.
+unsigned long intervalJalur(unsigned long wifiMs, unsigned long gsmAktifMs,
+                            unsigned long gsmDiamMs) {
+  if (wifiTersambung())
+    return wifiMs;
+  return wizardAktifSekarang() ? gsmAktifMs : gsmDiamMs;
+}
 // Internet tersedia lewat WiFi ATAU data seluler (SIM7600, Gsm.cpp).
 bool internetSiap() { return wifiTersambung() || gsmSiap(); }
 
@@ -876,22 +968,89 @@ extern float tssRawTerakhir; // main.cpp
 // menyentuh kolom ini + heartbeat_at (kolom pompa tidak ikut tertimpa), jadi
 // dashboard bisa menandai alat online & menampilkan countdown di mode apa pun.
 // sisaDetik < 0 -> tidak ada countdown (null).
+// Ambil nilai satu kunci dari JSON datar sederhana (cukup untuk balasan heartbeat).
+static bool jsonAmbil(const String &j, const char *kunci, String &out) {
+  String cari = String("\"") + kunci + "\":";
+  int i = j.indexOf(cari);
+  if (i < 0)
+    return false;
+  i += cari.length();
+  int n = j.length();
+  if (i < n && j[i] == '"') {
+    int e = j.indexOf('"', i + 1);
+    if (e < 0)
+      return false;
+    out = j.substring(i + 1, e);
+  } else {
+    int e = i;
+    while (e < n && j[e] != ',' && j[e] != '}' && j[e] != ']')
+      e++;
+    out = j.substring(i, e);
+  }
+  out.trim();
+  return true;
+}
+
+// Balasan heartbeat membawa dua pesan dari dashboard (tanpa request tambahan):
+//  - wifi_diminta : toggle "pakai WiFi" di halaman kalibrasi
+//  - wizard_ping  : berubah tiap ~45 dtk selama dashboard dibuka di halaman kalibrasi/kontrol.
+//                   Dibandingkan dengan nilai sebelumnya (bukan dengan jam), jadi tidak
+//                   bergantung pada jam alat.
+static String wizardPingTerakhir = "";
+static bool wizardPingBaseline = false;
+static void terapkanBalasanHeartbeat(const String &badan) {
+  String v;
+  if (jsonAmbil(badan, "wifi_diminta", v))
+    setWifiDiminta(v == "true");
+  if (jsonAmbil(badan, "wizard_ping", v)) {
+    if (v == "null")
+      v = "";
+    if (!wizardPingBaseline) {
+      wizardPingBaseline = true; // nilai pertama setelah boot = acuan, bukan sinyal aktif
+      wizardPingTerakhir = v;
+    } else if (v != wizardPingTerakhir) {
+      wizardPingTerakhir = v;
+      if (!wizardAktifSekarang())
+        Serial.println(F("[JARINGAN] Dashboard aktif -> poller dipercepat"));
+      wizardAktifSampai = millis() + WIZARD_AKTIF_MS;
+    }
+  }
+}
+
+// Kolom heartbeat tambahan (migrasi 0017). Bila kolomnya belum ada, Supabase menolak SELURUH
+// PATCH dengan 4xx -> alat dianggap offline. Maka bila 4xx, kirim ulang tanpa kolom tambahan
+// dan coba lagi payload lengkap tiap 10 menit.
+static int hbGagalBeruntun = 0; // heartbeat gagal berturut-turut sebelum yang sekarang
+static bool hbKolomBaruOk = true;
+static unsigned long hbKolomBaruCobaLagi = 0;
+
 bool kirimHeartbeatKeSupabase(const char *mode, const char *fase,
                               long sisaDetik, bool pompaNyala, bool valveBuka,
                               bool floatHigh) {
   if (!internetSiap())
     return false;
 
+  const bool lengkap = hbKolomBaruOk || (long)(millis() - hbKolomBaruCobaLagi) >= 0;
   HttpKlien http;
   String url = urlBarisAlat();
+  if (lengkap)
+    url += "&select=wizard_ping,wifi_diminta";
   http.begin(url);
   konfigurasiTimeoutHttp(http);
   http.addHeader("apikey", SUPABASE_API_KEY);
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("Prefer", "return=minimal");
+  http.addHeader("Prefer", lengkap ? "return=representation" : "return=minimal");
 
   String payload = "{";
+  if (lengkap) {
+    // Jalur & kualitas koneksi: untuk mendiagnosa kenapa alat tampak offline di lapangan.
+    payload += String("\"jaringan\":\"") + (wifiTersambung() ? "wifi" : "gsm") + "\",";
+    int rssi = gsmRssiDbm();
+    payload += rssi != 0 ? "\"gsm_rssi_dbm\":" + String(rssi) + ","
+                         : String("\"gsm_rssi_dbm\":null,");
+    payload += "\"hb_gagal\":" + String(hbGagalBeruntun) + ",";
+  }
   // IP/MAC ikut denyut supaya terisi di semua mode (sebelumnya hanya mode manual).
   payload += "\"ip_address\":\"" + WiFi.localIP().toString() + "\",";
   payload += "\"mac_address\":\"" + WiFi.macAddress() + "\",";
@@ -912,8 +1071,29 @@ bool kirimHeartbeatKeSupabase(const char *mode, const char *fase,
   payload += "}";
 
   int kodeHttp = http.PATCH(payload);
+  const bool ok = (kodeHttp == 200 || kodeHttp == 201 || kodeHttp == 204);
+  String balasan = (ok && lengkap) ? http.getString() : String();
   http.end();
-  return (kodeHttp == 200 || kodeHttp == 201 || kodeHttp == 204);
+
+  if (ok) {
+    hbGagalBeruntun = 0;
+    if (lengkap) {
+      hbKolomBaruOk = true;
+      terapkanBalasanHeartbeat(balasan);
+    }
+    return true;
+  }
+  if (lengkap && kodeHttp >= 400 && kodeHttp < 500) {
+    // Kemungkinan besar kolom migrasi 0017 belum ada: jangan biarkan alat tampak offline.
+    Serial.printf("[HEARTBEAT] Ditolak (%d) -> kirim ulang tanpa kolom tambahan "
+                  "(jalankan migrasi 0017 di Supabase)\n", kodeHttp);
+    hbKolomBaruOk = false;
+    hbKolomBaruCobaLagi = millis() + 600000UL;
+    return kirimHeartbeatKeSupabase(mode, fase, sisaDetik, pompaNyala, valveBuka,
+                                    floatHigh);
+  }
+  hbGagalBeruntun++;
+  return false;
 }
 
 // Posisi alat dari GNSS SIM7600. Dikirim TERPISAH dari heartbeat: kalau kolom latitude/longitude

@@ -3,12 +3,13 @@
 #include "App.h"
 
 static unsigned long timerCekOverrideTerakhir = 0;
-static const unsigned long INTERVAL_CEK_OVERRIDE_MS = 1000;
+// Cek override mode: WiFi 1 dtk; lewat GSM 10 dtk (hemat kuota).
 static const unsigned long INTERVAL_CEK_KALIBRASI_TSS_MS =
     300000UL; // 5 menit -- faktor kalibrasi jarang berubah
 static unsigned long timerCekKalibrasiHwTssTerakhir = 0;
-static const unsigned long INTERVAL_CEK_KALIBRASI_HW_TSS_MS =
-    GSM_HEMAT ? 8000UL : 2000UL; // wizard interaktif -- operator nunggu respons tiap klik
+// Poller wizard (kalibrasi TSS/pH, Modbus): cepat bila operator sedang membuka dashboard
+// (operator menunggu respons tiap klik); lewat GSM saat dashboard tidak dipakai hanya 60 dtk.
+static unsigned long intervalCekKalibrasiHwTssMs() { return intervalJalur(2000, 8000, 60000); }
 static long idTerakhirDiprosesKalibrasiHwTss = -1;
 unsigned long timerCekKalibrasiTssTerakhir = 0;
 
@@ -43,7 +44,7 @@ static bool sedangDiTengahSiklusOtomatisPanjang() {
 void cekOverrideManualDariWeb() {
   if (!sedangDiTengahSiklusOtomatisPanjang())
     return;
-  if (millis() - timerCekOverrideTerakhir < INTERVAL_CEK_OVERRIDE_MS)
+  if (millis() - timerCekOverrideTerakhir < intervalJalur(1000, 10000, 10000))
     return;
   timerCekOverrideTerakhir = millis();
   // Hanya potong siklus kalau fetch BERHASIL dan mode memang bukan otomatis;
@@ -95,7 +96,7 @@ static void toolPreTx() { digitalWrite(RS485_RE_DE_PIN, HIGH); }
 static void toolPostTx() { digitalWrite(RS485_RE_DE_PIN, LOW); }
 
 static unsigned long timerCekModbusTerakhir = 0;
-static const unsigned long INTERVAL_CEK_MODBUS_MS = GSM_HEMAT ? 8000UL : 1500UL;
+static unsigned long intervalCekModbusMs() { return intervalJalur(1500, 8000, 60000); }
 static long idTerakhirDiprosesModbus = -1;
 
 // Float32 -> dua register, urutan low word dulu (CDAB, sama seperti sensor).
@@ -115,7 +116,7 @@ static bool alamatTerlarang(int alamat, int jumlah) {
 static bool baselineModbusSiap = false;
 
 void cekPerintahModbusDariWeb() {
-  if (millis() - timerCekModbusTerakhir < INTERVAL_CEK_MODBUS_MS)
+  if (millis() - timerCekModbusTerakhir < intervalCekModbusMs())
     return;
   if (!internetSiap())
     return;
@@ -239,7 +240,7 @@ void cekPerintahModbusDariWeb() {
 void cekMinAirDariWeb() {
   static unsigned long terakhir = 0;
   static bool pernah = false;
-  if (pernah && millis() - terakhir < 30000UL)
+  if (pernah && millis() - terakhir < intervalJalur(30000, 30000, 120000))
     return;
   if (!internetSiap())
     return;
@@ -272,11 +273,12 @@ void cekMinAirDariWeb() {
 // Diambil tiap 30 detik; perubahan berlaku mulai penghitungan berikutnya.
 static unsigned long timerCekJadwalTerakhir = 0;
 static bool jadwalPernahDiambil = false;
-static const unsigned long INTERVAL_CEK_JADWAL_MS = 30000UL;
+// Jadwal/min-air/OTA dari web: 30 dtk saat dashboard dibuka; lewat GSM saat tidak dipakai 120 dtk.
+static unsigned long intervalCekJadwalMs() { return intervalJalur(30000, 30000, 120000); }
 
 void cekJadwalOtomatisDariWeb() {
   if (jadwalPernahDiambil &&
-      millis() - timerCekJadwalTerakhir < INTERVAL_CEK_JADWAL_MS)
+      millis() - timerCekJadwalTerakhir < intervalCekJadwalMs())
     return;
   if (!internetSiap())
     return;
@@ -326,13 +328,13 @@ void cekJadwalOtomatisDariWeb() {
 // perintah Serial (SerialMenu.cpp): blocking sampai pembacaan stabil, dan
 // memegang mutex Modbus selama berjalan. Hasil dilapor balik ke Supabase.
 static unsigned long timerCekKalibrasiPhTerakhir = 0;
-static const unsigned long INTERVAL_CEK_KALIBRASI_PH_MS = GSM_HEMAT ? 8000UL : 2000UL;
+static unsigned long intervalCekKalibrasiPhMs() { return intervalJalur(2000, 8000, 60000); }
 static long idTerakhirDiprosesKalibrasiPh = -1;
 
 static bool baselinePhSiap = false;
 
 void cekPerintahKalibrasiPhDariWeb() {
-  if (millis() - timerCekKalibrasiPhTerakhir < INTERVAL_CEK_KALIBRASI_PH_MS)
+  if (millis() - timerCekKalibrasiPhTerakhir < intervalCekKalibrasiPhMs())
     return;
   if (!internetSiap())
     return;
@@ -415,7 +417,7 @@ void cekPerintahKalibrasiPhDariWeb() {
 
 void cekPerintahKalibrasiTssHwDariWeb() {
   if (millis() - timerCekKalibrasiHwTssTerakhir <
-      INTERVAL_CEK_KALIBRASI_HW_TSS_MS)
+      intervalCekKalibrasiHwTssMs())
     return;
   if (!internetSiap())
     return;

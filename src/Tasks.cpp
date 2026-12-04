@@ -91,18 +91,15 @@ static void taskSerial(void *) {
 // loop() utama. Di mode otomatis task ini diam (logging ditangani state
 // machine). Interval diperpanjang kalau sensor tidak menjawab, supaya tidak
 // spam bus RS485.
-#if GSM_HEMAT
-static const unsigned long INTERVAL_LOG_MANUAL_MS = 30000; // hemat kuota data seluler
-#else
-static const unsigned long INTERVAL_LOG_MANUAL_MS = 15000;
-#endif
+// WiFi 15 dtk; lewat GSM 30 dtk (hemat kuota data seluler).
+static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 30000); }
 static const unsigned long INTERVAL_LOG_GAGAL_MS = 60000;
 
 static void taskLoggingManual(void *) {
-  unsigned long tunggu = INTERVAL_LOG_MANUAL_MS;
+  unsigned long tunggu = intervalLogManualMs();
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(tunggu));
-    tunggu = INTERVAL_LOG_MANUAL_MS;
+    tunggu = intervalLogManualMs();
     if (modeOtomatis || !internetSiap())
       continue;
 
@@ -133,15 +130,10 @@ static void taskLoggingManual(void *) {
 // Kirim level air ke "Hydrosense table" (baris level-only) tiap 5 detik, terpisah dari
 // logging pH/TSS -- tetap jalan walau sensor RS485 tidak terpasang, dan di
 // mode manual maupun otomatis.
-#if GSM_HEMAT
-static const unsigned long INTERVAL_KIRIM_LEVEL_MS = 15000;
-#else
-static const unsigned long INTERVAL_KIRIM_LEVEL_MS = 5000;
-#endif
-
+// WiFi 5 dtk; lewat GSM 15 dtk saat dashboard dibuka, 60 dtk saat tidak dipakai.
 static void taskKirimLevel(void *) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(INTERVAL_KIRIM_LEVEL_MS));
+    vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 15000, 60000)));
     if (!internetSiap())
       continue;
     float levelPercent = 0.0, distanceCm = 0.0, currentMa = 0.0;
@@ -152,15 +144,12 @@ static void taskKirimLevel(void *) {
 }
 
 // Denyut alat tiap 5 detik (mode, fase, countdown siklus berikutnya).
-#if GSM_HEMAT
-static const unsigned long INTERVAL_HEARTBEAT_MS = 10000; // dashboard menganggap hidup bila < 20 dtk
-#else
-static const unsigned long INTERVAL_HEARTBEAT_MS = 5000;
-#endif
-
+// WiFi 5 dtk; lewat GSM 10 dtk saat dashboard dibuka (balasan heartbeat membawa pesan dari
+// dashboard, jadi dipercepat selama dibuka) dan 30 dtk saat tidak dipakai. Dashboard menganggap
+// alat offline setelah 90 dtk tanpa sinyal (3x interval terpanjang).
 static void taskHeartbeat(void *) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(INTERVAL_HEARTBEAT_MS));
+    vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 10000, 30000)));
     if (!internetSiap())
       continue;
     if (!modeOtomatis) {

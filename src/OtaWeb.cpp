@@ -22,7 +22,7 @@
 #include <Update.h>
 #include <mbedtls/sha256.h>
 
-static const unsigned long INTERVAL_CEK_OTA_MS = 20000UL;
+static unsigned long intervalCekOtaMs() { return intervalJalur(20000, 20000, 120000); }
 static unsigned long timerCekOtaTerakhir = 0;
 
 static bool namaFileAman(const String &f) {
@@ -256,7 +256,7 @@ static bool unduhGsm(const String &file, const String &shaHarapan, String &galat
 }
 
 void cekPerintahOtaDariWeb() {
-  if (millis() - timerCekOtaTerakhir < INTERVAL_CEK_OTA_MS)
+  if (millis() - timerCekOtaTerakhir < intervalCekOtaMs())
     return;
   timerCekOtaTerakhir = millis();
   if (!jaringanSiap())

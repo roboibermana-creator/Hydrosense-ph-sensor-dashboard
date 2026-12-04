@@ -73,7 +73,18 @@ struct KalibrasiTSS {
 };
 
 void connectWiFi();
-bool wifiTersambung();
+bool wifiTersambung(); // true bila WiFi dihidupkan kebijakan jaringan DAN tersambung
+
+// Kebijakan jaringan: GSM = jalur utama; WiFi hanya bila diminta dashboard (devices.wifi_diminta)
+// atau sebagai cadangan saat GSM tidak tersedia. Panggil jaringanMulai() sekali saat boot.
+void jaringanMulai();
+void setWifiDiminta(bool v);
+bool wifiDimintaSekarang();
+bool wizardAktifSekarang(); // dashboard sedang dibuka di halaman kalibrasi/kontrol
+// Interval request (ms): wifiMs bila WiFi tersambung; selain itu gsmAktifMs saat dashboard aktif,
+// gsmDiamMs saat dashboard tidak dipakai (hemat kuota seluler).
+unsigned long intervalJalur(unsigned long wifiMs, unsigned long gsmAktifMs,
+                            unsigned long gsmDiamMs);
 bool internetSiap(); // WiFi ATAU data seluler (GSM)
 bool kirimPosisiKeSupabase(float lat, float lon, float alt); // GNSS -> devices.latitude/longitude
 bool jaringanSiap(); // sama dengan internetSiap()
