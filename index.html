@@ -837,6 +837,54 @@
                 </div>
                 <div class="warning" id="minAirLog" style="margin-top: 8px">&gt; Memuat…</div>
               </section>
+              <section class="data-panel calibration-panel" id="jaringanPanel">
+                <div class="panel-heading">
+                  <span>JARINGAN ALAT</span
+                  ><img
+                    class="pixel-icon mini-icon"
+                    src="gambarpixel/ikon-pengaturan-kecil.svg"
+                    alt=""
+                  />
+                </div>
+                <div class="calibration-rows">
+                  <div>
+                    <span>Jalur request alat</span
+                    ><b id="jaringanNow" style="color: var(--neon)">--</b>
+                  </div>
+                  <div>
+                    <span>Sinyal GSM</span
+                    ><b id="gsmRssiNow" style="color: var(--neon)">--</b>
+                  </div>
+                  <div>
+                    <span>Heartbeat terakhir</span
+                    ><b id="hbUmurNow" style="color: var(--neon)">--</b>
+                  </div>
+                </div>
+                <div class="warning">
+                  ALAT MEMAKAI GSM SEBAGAI JALUR UTAMA. NYALAKAN WIFI HANYA SAAT
+                  PERLU (MIS. KALIBRASI YANG BUTUH RESPONS CEPAT). WIFI DIMATIKAN
+                  OTOMATIS BILA HALAMAN INI DITINGGALKAN ATAU DASHBOARD DITUTUP.
+                </div>
+                <div class="toggle-row" style="margin-top: 12px">
+                  <span>PAKAI WIFI ALAT</span>
+                  <button
+                    type="button"
+                    class="toggle-switch"
+                    id="wifiDimintaToggle"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Minta alat memakai WiFi"
+                  >
+                    <img
+                      id="wifiDimintaToggleImg"
+                      src="gambarpixel/controls/toggle_switch_off_red.png"
+                      alt=""
+                    />
+                  </button>
+                  <b class="state-label off" id="wifiDimintaLabel">GSM SAJA</b>
+                </div>
+                <div class="warning" id="jaringanLog" style="margin-top: 8px">&gt; Memuat…</div>
+              </section>
           </div>
           <div class="cal-col">
               <!-- SLOPE & OFFSET TSS: diisi manual dari hasil regresi linear (mis. Excel) -->
@@ -1371,6 +1419,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261204b"></script>
+    <script type="module" src="js/main.js?v=20261204c"></script>
   </body>
 </html>

@@ -1,5 +1,6 @@
 // Control Valve & Pompa — kirim perintah manual ke Supabase (dibaca ESP32 dari device_commands, type=control)
 import { supabase, DEVICE_ID } from "./core.js";
+import { alatSegar } from "./alat-status.js?v=20261204c";
 
 export function initControl() {
   const TOGGLE_ON = "gambarpixel/controls/toggle_switch_on_green.png";
@@ -164,7 +165,7 @@ export function initControl() {
   // toggle dikembalikan ke BERHENTI dan muncul peringatan.
   let pumpClickAt = 0;
   const PUMP_SYNC_HOLD_MS = 30000; // setelah klik, status alat yang berbeda diabaikan selama ini
-  const ALAT_SEGAR_MS = 20000; // heartbeat lebih lama dari ini = alat offline
+  // Batas offline: lihat alatSegar() di core.js (heartbeat ATAU data terakhir < 90 dtk).
 
   // true bila heartbeat alat masih segar. Gagal membaca (jaringan/Supabase)
   // dianggap online: pengiriman perintah sendiri yang akan melaporkan galatnya.
@@ -178,7 +179,7 @@ export function initControl() {
         .maybeSingle();
       if (error) return true;
       if (!data || !data.heartbeat_at) return false;
-      return Date.now() - Date.parse(data.heartbeat_at) < ALAT_SEGAR_MS;
+      return alatSegar(data.heartbeat_at);
     } catch (e) {
       return true;
     }
@@ -227,7 +228,7 @@ export function initControl() {
         .eq("name", DEVICE_ID)
         .maybeSingle();
       if (error || !data) return;
-      const segar = Date.now() - Date.parse(data.heartbeat_at) < 20000;
+      const segar = alatSegar(data.heartbeat_at);
       autoAktif = segar && data.mode === "otomatis";
       floatHighTerakhir =
         segar && typeof data.float_high === "boolean" ? data.float_high : null;
