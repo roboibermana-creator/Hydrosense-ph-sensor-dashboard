@@ -1,8 +1,9 @@
 // Status valve & pompa untuk kartu Aktuator di Dashboard Utama (hanya baca).
 // Di mode operator ini diisi oleh control.js; di mode tamu control.js tidak dimuat.
 import { supabase, DEVICE_ID, el } from "./core.js";
+import { alatSegar } from "./alat-status.js?v=20261204c";
 
-const FRESH_MS = 20000; // denyut alat lebih lama dari ini = offline
+// Batas offline: lihat alatSegar() di core.js.
 
 function setState(id, on, textOn, textOff) {
   const e = el(id);
@@ -19,7 +20,7 @@ async function poll() {
       .eq("project", "hydrosense")
       .eq("name", DEVICE_ID)
       .maybeSingle();
-    const fresh = data && Date.now() - Date.parse(data.heartbeat_at) < FRESH_MS;
+    const fresh = data && alatSegar(data.heartbeat_at);
     setState("dashValveState", fresh ? !!data.valve_buka : null, "BUKA", "TUTUP");
     setState("dashPumpState", fresh ? !!data.pompa_nyala : null, "JALAN", "BERHENTI");
   } catch (e) {

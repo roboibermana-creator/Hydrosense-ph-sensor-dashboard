@@ -3,6 +3,7 @@
 // detik dihitung turun di browser antar poll; denyut >20 dtk = alat offline.
 // (state.hb dipakai juga oleh calibration-tss.js)
 import { supabase, DEVICE_ID, el, state } from "./core.js";
+import { alatSegar } from "./alat-status.js?v=20261204c";
 
 export function initCountdown() {
   const fmtHitung = (s) =>
@@ -10,7 +11,7 @@ export function initCountdown() {
   function renderCountdown() {
     const c = el("cycleCountdown");
     if (!c) return;
-    const segar = state.hb && Number.isFinite(state.hb.hbMs) && Date.now() - state.hb.hbMs < 20000;
+    const segar = !!state.hb && Number.isFinite(state.hb.hbMs) && alatSegar(new Date(state.hb.hbMs).toISOString());
     const st = document.querySelector("#connectionStatus");
     if (segar && st && st.textContent === "NO RECENT DATA") {
       st.textContent = "ALAT ONLINE";

@@ -2,9 +2,10 @@
 // kolam kering (atau sensor level kolam rusak). Alat mengabarkannya lewat kolom devices.fase
 // (diisi firmware, Kolam.cpp). Dipakai semua peran (baca saja).
 import { supabase, DEVICE_ID, el } from "./core.js";
+import { alatSegar } from "./alat-status.js?v=20261204c";
 
 const POLL_MS = 5000;
-const SEGAR_MS = 30000; // denyut alat lebih lama dari ini = offline
+// Batas offline: lihat alatSegar() di core.js.
 
 function tampil(st, teks) {
   const box = el("kolamStatus");
@@ -23,7 +24,7 @@ async function poll() {
       .eq("name", DEVICE_ID)
       .maybeSingle();
     if (error || !data) return tampil("netral", "Menunggu data alat…");
-    const segar = Date.now() - Date.parse(data.heartbeat_at) < SEGAR_MS;
+    const segar = alatSegar(data.heartbeat_at);
     if (!segar) return tampil("netral", "Alat offline — status kolam tidak diketahui");
     if (data.mode !== "otomatis")
       return tampil("netral", "Mode manual — pemeriksaan air kolam hanya berlaku di jadwal otomatis");

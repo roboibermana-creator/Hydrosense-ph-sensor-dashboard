@@ -31,7 +31,7 @@ await import("./dashboard.js?v=20261109d");
 await import("./rain.js?v=20261106g");
 
 // Kolom teks status kolam (air kering = jadwal otomatis ditolak), untuk semua peran.
-const { initKolam } = await import("./kolam.js?v=20261110a");
+const { initKolam } = await import("./kolam.js?v=20261204c");
 initKolam();
 
 // Status kalibrasi pH di Dashboard Utama (baca saja, untuk semua peran).
@@ -40,7 +40,7 @@ initCalibStatus();
 
 if (role !== "operator") {
   // Status valve/pompa tetap tampil di Dashboard Utama, tapi hanya dibaca.
-  const { initGuestStatus } = await import("./guest-status.js");
+  const { initGuestStatus } = await import("./guest-status.js?v=20261204c");
   initGuestStatus();
 }
 
@@ -66,16 +66,18 @@ if (role === "operator") {
     { initSchedule },
     { initLayoutEditor },
     { initMinAir },
+    { initJaringan },
   ] = await Promise.all([
-    import("./control.js?v=20261204b"),
+    import("./control.js?v=20261204c"),
     import("./calibration-tss.js?v=20261127a"),
     import("./tss-factor.js?v=20261108c"),
     import("./ph-calibration.js?v=20261106g"),
     import("./mode.js"),
-    import("./countdown.js"),
+    import("./countdown.js?v=20261204c"),
     import("./schedule.js"),
     import("./layout-editor.js?v=20261127a"),
     import("./min-air.js?v=20261111c"),
+    import("./jaringan.js?v=20261204a"),
   ]);
 
   initControl();
@@ -87,4 +89,5 @@ if (role === "operator") {
   initSchedule();
   initLayoutEditor();
   initMinAir();
+  initJaringan();
 }
