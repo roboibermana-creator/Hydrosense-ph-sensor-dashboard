@@ -100,9 +100,21 @@ export function initControl() {
       : "0 L/min (Mati)";
   }
 
+  // Float switch terakhir dari alat: true/false, null = belum tahu / alat offline.
+  let floatHighTerakhir = null;
+  let pumpOnSebelumnya = false;
+  const LEVEL_MAKS_TANPA_FLOAT = 95; // 100% hanya bila float switch benar-benar penuh
+
   function tick() {
+    // Pompa baru mulai mengisi (mode apa pun): chamber dianggap kosong lagi,
+    // kecuali float switch sudah menyatakan penuh.
+    if (pumpOn && !pumpOnSebelumnya && floatHighTerakhir !== true) level = 0;
+    pumpOnSebelumnya = pumpOn;
     if (valveOpen && level > 0) level -= DRAIN_STEP;
-    if (pumpOn && level < 100) level += FILL_STEP;
+    if (pumpOn && level < 100) {
+      const batas = floatHighTerakhir === true ? 100 : LEVEL_MAKS_TANPA_FLOAT;
+      if (level < batas) level = Math.min(level + FILL_STEP, batas);
+    }
     renderLevel();
   }
 
@@ -189,9 +201,9 @@ export function initControl() {
       if (error || !data) return;
       const segar = Date.now() - Date.parse(data.heartbeat_at) < 20000;
       autoAktif = segar && data.mode === "otomatis";
-      setFloatLamp(
-        segar && typeof data.float_high === "boolean" ? data.float_high : null,
-      );
+      floatHighTerakhir =
+        segar && typeof data.float_high === "boolean" ? data.float_high : null;
+      setFloatLamp(floatHighTerakhir);
       if (!segar) return;
       if (autoAktif) {
         // Awal siklus (pompa mulai mengisi): tangki dianggap kosong, karena
