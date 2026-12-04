@@ -163,7 +163,35 @@ export function initControl() {
   // Dipoll tiap 3 detik; kalau alat menolak (interlock chamber penuh)
   // toggle dikembalikan ke BERHENTI dan muncul peringatan.
   let pumpClickAt = 0;
-  const PUMP_SYNC_HOLD_MS = 20000; // maks. tunggu alat melapor setelah klik
+  const PUMP_SYNC_HOLD_MS = 30000; // setelah klik, status alat yang berbeda diabaikan selama ini
+  const ALAT_SEGAR_MS = 20000; // heartbeat lebih lama dari ini = alat offline
+
+  // true bila heartbeat alat masih segar. Gagal membaca (jaringan/Supabase)
+  // dianggap online: pengiriman perintah sendiri yang akan melaporkan galatnya.
+  async function alatOnline() {
+    try {
+      const { data, error } = await supabase
+        .from("devices")
+        .select("heartbeat_at")
+        .eq("project", "hydrosense")
+        .eq("name", DEVICE_ID)
+        .maybeSingle();
+      if (error) return true;
+      if (!data || !data.heartbeat_at) return false;
+      return Date.now() - Date.parse(data.heartbeat_at) < ALAT_SEGAR_MS;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function tampilkanAlatOffline() {
+    const dlg = byId("offlineDialog");
+    if (dlg && typeof dlg.showModal === "function") {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      alert("Alat sedang offline. Perintah pompa tidak dikirim.");
+    }
+  }
   let autoAktif = false; // true = alat mode otomatis & denyutnya segar
   let valveClickAt = 0;
   const VALVE_SYNC_HOLD_MS = 10000; // setelah klik, tunggu alat melapor posisi baru
@@ -215,7 +243,11 @@ export function initControl() {
         )
           level = 0;
         faseSebelumnya = data.fase;
-        if (data.pompa_nyala !== null) pumpOn = data.pompa_nyala;
+        if (
+          data.pompa_nyala !== null &&
+          Date.now() - pumpClickAt >= PUMP_SYNC_HOLD_MS
+        )
+          pumpOn = data.pompa_nyala;
         setControlStatus(
           "MODE OTOMATIS: tampilan mengikuti kondisi alat",
           false,
@@ -283,9 +315,15 @@ export function initControl() {
       const segarStatus =
         Number.isFinite(stampStatus) && Date.now() - stampStatus < 60000;
       const sejakKlik = Date.now() - pumpClickAt;
-      const statusBasi =
-        Number.isFinite(stampStatus) && stampStatus < pumpClickAt - 1000;
-      if (sejakKlik < PUMP_SYNC_HOLD_MS && statusBasi) return;
+      // Perintah sudah terkirim: toggle bertahan sesuai pilihan user. Selama masa
+      // tunggu, status alat yang berbeda (heartbeat sesaat sebelum alat memproses
+      // perintah) diabaikan -- kecuali penolakan interlock yang baru.
+      const tolakBaru =
+        !pakaiLora &&
+        data.pump_note === "ditolak_chamber_penuh" &&
+        stampStatus >= pumpClickAt - 1000;
+      if (sejakKlik < PUMP_SYNC_HOLD_MS && nilaiPompa !== pumpOn && !tolakBaru)
+        return;
       if (!segarStatus) return; // alat tidak melapor: tampilan tetap pilihan user
       if (!pakaiLora && data.pump_note === "ditolak_chamber_penuh") {
         pumpOn = false;
@@ -312,13 +350,30 @@ export function initControl() {
   setInterval(syncPumpStatus, 3000);
 
   if (byId("pumpToggle")) {
-    byId("pumpToggle").addEventListener("click", () => {
+    byId("pumpToggle").addEventListener("click", async () => {
       if (sending) return;
       pumpOn = !pumpOn;
       pumpClickAt = Date.now();
       // Klik pompa saat otomatis = pindah ke manual; valve ikut ditutup.
       if (autoAktif) valveOpen = false;
       renderControls();
+      // Menyalakan pompa saat alat offline: perintah TIDAK dikirim (supaya tidak
+      // dieksekusi tiba-tiba begitu alat online lagi), toggle kembali ke off.
+      // Mematikan pompa selalu boleh dikirim.
+      if (pumpOn) {
+        sending = true; // tahan sinkronisasi status selama pengecekan
+        const online = await alatOnline();
+        sending = false;
+        if (!online) {
+          pumpOn = false;
+          pumpClickAt = 0;
+          renderControls();
+          renderLevel();
+          setControlStatus("ALAT OFFLINE - PERINTAH POMPA TIDAK DIKIRIM", true);
+          tampilkanAlatOffline();
+          return;
+        }
+      }
       sendControlCommand();
     });
   }
