@@ -161,6 +161,22 @@ export function initControl() {
   // float switch. Toggle valve mengikuti posisi asli di semua mode; pompa dan
   // level mengikuti di mode otomatis (pompa manual: syncPumpStatus). Float
   // switch HIGH (chamber penuh) langsung melompatkan level ke 100%.
+  // Lampu float switch (kondisi asli sensor, bukan animasi chamber):
+  // false = hijau (belum penuh), true = merah (penuh), null = abu (offline).
+  function setFloatLamp(high) {
+    const lamp = byId("floatLamp");
+    const teks = byId("floatLampText");
+    if (!lamp || !teks) return;
+    lamp.className =
+      "float-lamp" + (high === true ? " is-full" : high === false ? " is-ok" : "");
+    teks.textContent =
+      high === true
+        ? "1 (Penuh)"
+        : high === false
+          ? "0 (Belum penuh)"
+          : "-- (alat offline)";
+  }
+
   async function syncKondisiAlat() {
     if (!byId("pumpToggle")) return;
     try {
@@ -173,6 +189,9 @@ export function initControl() {
       if (error || !data) return;
       const segar = Date.now() - Date.parse(data.heartbeat_at) < 20000;
       autoAktif = segar && data.mode === "otomatis";
+      setFloatLamp(
+        segar && typeof data.float_high === "boolean" ? data.float_high : null,
+      );
       if (!segar) return;
       if (autoAktif) {
         // Awal siklus (pompa mulai mengisi): tangki dianggap kosong, karena
