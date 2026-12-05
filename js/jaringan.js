@@ -20,12 +20,18 @@ export function initJaringan() {
   let sibuk = false;
   let pingTerakhir = 0;
   let statusTerakhir = 0;
+  let halamanPingTerakhir = null;
 
   const targetAlat = (q) => q.eq("project", "hydrosense").eq("name", DEVICE_ID);
   const halamanAktif = () => document.querySelector(".page-content.active")?.id;
   // Tab di latar belakang tetap dihitung dipakai selama masih di halaman kalibrasi/kontrol (operator
   // sedang menyalin angka di aplikasi lain). Tab ditutup = ping berhenti = alat melambat sendiri.
   const dashboardDipakai = () => HALAMAN_AKTIF.includes(halamanAktif());
+
+  // Isi wizard_ping: waktu + penanda halaman. "|kal" (Kalibrasi) membuat alat membaca sensor
+  // berkala di mode manual (wizard kalibrasi butuh nilai segar); "|ctl" (Kontrol) tidak.
+  const tagPing = () =>
+    new Date().toISOString() + "|" + (halamanAktif() === "page-kalibrasi" ? "kal" : "ctl");
 
   function log(teks, galat) {
     const e = el("jaringanLog");
@@ -44,10 +50,11 @@ export function initJaringan() {
 
   async function ping(tambahan = {}) {
     pingTerakhir = Date.now();
+    halamanPingTerakhir = halamanAktif();
     const { error } = await targetAlat(
       supabase
         .from("devices")
-        .update({ wizard_ping: new Date().toISOString(), ...tambahan }),
+        .update({ wizard_ping: tagPing(), ...tambahan }),
     );
     if (error) {
       console.error("wizard_ping gagal:", error);
@@ -63,7 +70,7 @@ export function initJaringan() {
       const { data, error } = await targetAlat(
         supabase
           .from("devices")
-          .update({ wifi_diminta: minta, wizard_ping: new Date().toISOString() }),
+          .update({ wifi_diminta: minta, wizard_ping: tagPing() }),
       ).select("name");
       if (error) throw error;
       if (!data || data.length === 0) throw new Error("baris alat tidak ditemukan di tabel devices");
@@ -132,7 +139,9 @@ export function initJaringan() {
 
   setInterval(() => {
     const dipakai = dashboardDipakai();
-    if (dipakai && Date.now() - pingTerakhir >= PING_MS) ping();
+    // Ping tiap 45 dtk, atau segera saat pindah halaman (penanda |kal/|ctl berubah).
+    if (dipakai && (Date.now() - pingTerakhir >= PING_MS || halamanAktif() !== halamanPingTerakhir))
+      ping();
     const dikalibrasi = !document.hidden && halamanAktif() === "page-kalibrasi";
     if (dikalibrasi && Date.now() - statusTerakhir >= POLL_STATUS_MS) muatStatus();
     // Pindah dari halaman kalibrasi saat WiFi masih diminta: lepaskan (alat kembali ke GSM).

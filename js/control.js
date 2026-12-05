@@ -122,6 +122,8 @@ export function initControl() {
   // Kirim perintah manual ke Supabase. ESP32 membaca baris TERBARU dari
   // tabel device_commands type=control (order by id desc) lalu mengeksekusi ke pin
   // valve/pompa fisik saat mode = "manual".
+  let bacaId = 0;
+  let bacaSibuk = false;
   async function sendControlCommand() {
     sending = true;
     setControlStatus("MENGIRIM PERINTAH...", false);
@@ -134,6 +136,9 @@ export function initControl() {
           mode: "manual",
           valve_cmd: valveOpen ? "buka" : "tutup",
           pump_cmd: pumpOn ? "jalan" : "berhenti",
+          // Permintaan BACA SENSOR terakhir (detik epoch); dibawa terus supaya tidak hilang bila
+          // operator menekan toggle sebelum alat sempat membacanya. Alat hanya bereaksi bila naik.
+          ...(bacaId ? { baca_id: bacaId } : {}),
         },
       };
       const { error } = await supabase
@@ -230,6 +235,8 @@ export function initControl() {
       if (error || !data) return;
       const segar = alatSegar(data.heartbeat_at);
       autoAktif = segar && data.mode === "otomatis";
+      const btnBaca = byId("btnBacaSensor");
+      if (btnBaca) btnBaca.disabled = autoAktif || bacaSibuk;
       floatHighTerakhir =
         segar && typeof data.float_high === "boolean" ? data.float_high : null;
       setFloatLamp(floatHighTerakhir);
@@ -349,6 +356,52 @@ export function initControl() {
     }
   }
   setInterval(syncPumpStatus, 3000);
+
+  // BACA SENSOR (mode manual): sensor pH, TSS, dan level (radar) tidak dibaca terus-menerus;
+  // sekali baca tiap tombol ditekan. Alat membacanya dari baris control (params.baca_id) pada poll
+  // berikutnya, lalu data muncul di Dashboard Utama sekitar 10-40 detik kemudian.
+  async function bacaSensorSekarang() {
+    if (sending || bacaSibuk) return;
+    if (autoAktif) {
+      setControlStatus("MODE OTOMATIS: baca manual hanya di mode manual", true);
+      return;
+    }
+    const btn = byId("btnBacaSensor");
+    const label = byId("bacaSensorLabel");
+    bacaSibuk = true;
+    if (btn) btn.disabled = true;
+    try {
+      sending = true; // tahan sinkronisasi status selama pengecekan
+      const online = await alatOnline();
+      sending = false;
+      if (!online) {
+        setControlStatus("ALAT OFFLINE - PERMINTAAN BACA TIDAK DIKIRIM", true);
+        tampilkanAlatOffline();
+        return;
+      }
+      bacaId = Math.floor(Date.now() / 1000);
+      await sendControlCommand();
+      setControlStatus("PERMINTAAN BACA SENSOR TERKIRIM - HASIL MUNCUL SEKITAR 10-40 DETIK", false);
+      if (label) {
+        label.textContent = "DIMINTA";
+        label.className = "state-label on";
+        setTimeout(() => {
+          label.textContent = "SIAP";
+          label.className = "state-label off";
+        }, 30000);
+      }
+    } catch (e) {
+      sending = false;
+    } finally {
+      // Beri jeda singkat supaya tidak ditekan beruntun (tiap tekan = satu pembacaan sensor).
+      setTimeout(() => {
+        bacaSibuk = false;
+        if (btn) btn.disabled = autoAktif;
+      }, 5000);
+    }
+  }
+  if (byId("btnBacaSensor"))
+    byId("btnBacaSensor").addEventListener("click", bacaSensorSekarang);
 
   if (byId("pumpToggle")) {
     byId("pumpToggle").addEventListener("click", async () => {
