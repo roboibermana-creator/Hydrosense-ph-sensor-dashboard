@@ -27,6 +27,21 @@ static int galatBacaPh = 0;
 static unsigned long timerBacaMulai = 0;
 static unsigned long timerSampelTerakhir = 0;
 
+// Urutan valve (5 Des 2026): sampel siklus sebelumnya DIBIARKAN di chamber dengan valve tertutup
+// sampai siklus berikutnya, supaya probe pH/TSS tetap terendam air sampel. Valve baru dibuka di
+// AWAL siklus berikutnya: buka (buang sampel lama, ModeKuras.cpp) -> tutup -> tunggu motor ->
+// pompa isi -> float switch 1 -> stabil -> baca -> kirim -> selesai (valve tetap tertutup).
+bool kurasAwalSiklus = false;          // true: sedang membuang sampel lama di awal siklus
+bool kurasAwalSelesai = false;         // true: pembuangan awal selesai, lanjut isi chamber
+bool valveSudahDiperintahTutup = false; // valve baru ditutup, motor masih bergerak
+unsigned long valveTutupSelesai = 0;   // millis() motor valve selesai menutup
+
+void resetSiklusOtomatis() {
+  kurasAwalSiklus = false;
+  kurasAwalSelesai = false;
+  valveSudahDiperintahTutup = false;
+}
+
 void handleModeOtomatis() {
   switch (state) {
   case STATE_TUNGGU_AIR: {
@@ -73,8 +88,6 @@ void handleModeOtomatis() {
     // tertutup. Awal tiap siklus valve diperintah TUTUP (posisi fisik setelah
     // boot / mode manual tidak diketahui), lalu tunggu motor sampai ujung
     // (VALVE_TRAVEL_MS) baru pompa menyala.
-    static bool valveSudahDiperintahTutup = false;
-    static unsigned long valveTutupSelesai = 0;
     // [BARU] Gerbang air kolam: air kurang dari batas (Config.h KOLAM_MIN_AIR_CM) = siklus ditolak,
     // pompa tidak dinyalakan; dicek lagi tiap 5 detik lewat putaran cek stop/mode. Hanya berlaku
     // sebelum siklus dimulai (setelah valve diperintah tutup, siklus dilanjutkan seperti biasa).
@@ -86,19 +99,23 @@ void handleModeOtomatis() {
       state = STATE_A_CEK_STOP;
       break;
     }
-    if (!valveSudahDiperintahTutup) {
-      pompaOff(); // pastikan pompa mati selagi valve belum tertutup
-      if (!valveTutup())
+    // Awal siklus: buang dulu sampel lama (valve buka) -- pembuangan diselesaikan ModeKuras.cpp
+    // (float switch LOW atau batas valveMaksMs), yang lalu menutup valve dan kembali ke sini.
+    if (!kurasAwalSelesai) {
+      pompaOff(); // pompa harus mati selagi valve bergerak
+      if (!valveBuka())
         break; // masih debounce -- coba lagi iterasi berikutnya
-      Serial.println(F("[SIKLUS] Valve diperintah TUTUP dulu, pompa menunggu "
-                       "valve tertutup penuh."));
-      valveSudahDiperintahTutup = true;
-      valveTutupSelesai = millis() + VALVE_TRAVEL_MS;
+      Serial.println(F("[SIKLUS] Awal siklus: valve BUKA, buang sampel lama dulu."));
+      timerKurasMulai = millis(); // batas waktu valve buang mulai dihitung
+      kurasAwalSiklus = true;
+      state = STATE_AUTO_TUNGGU_KOSONG;
       break;
     }
+    // Valve sudah ditutup ModeKuras; tunggu motor sampai ujung baru pompa menyala.
     if ((long)(millis() - valveTutupSelesai) < 0)
       break; // motor valve masih menutup
     valveSudahDiperintahTutup = false;
+    kurasAwalSelesai = false;
 
     siklusPertama = false;
     Serial.printf("\n[JADWAL] Mulai siklus otomatis (jeda %lu dtk, pompa maks "
@@ -138,6 +155,7 @@ void handleModeOtomatis() {
       tampilkanError(kolamAlarmTeks());
       kirimStatusErrorKeAPI(0);
       waktuSiklusMulai = millis();
+      kurasAwalSelesai = false; // siklus berikutnya wajib buang dulu
       state = STATE_A_CEK_STOP;
     }
     break;
@@ -265,25 +283,18 @@ void handleModeOtomatis() {
     break;
 
   case STATE_AUTO_KIRIM_DATA: {
-    // Urutan: data stabil dikirim DULU, baru valve dibuka. Pompa dipastikan
-    // mati sebelum valve bergerak. valveBuka() bisa menolak (debounce) --
-    // diulang tiap iterasi sampai benar-benar jalan, jangan lanjut kalau
-    // belum.
-    static bool dataSudahDikirim = false;
+    // Data stabil dikirim, lalu siklus SELESAI: valve TIDAK dibuka -- sampel dibiarkan di chamber
+    // (probe tetap terendam) sampai awal siklus berikutnya (lihat STATE_AUTO_BACA_LEVEL).
+    // Jeda ke siklus berikutnya dihitung dari sini.
     pompaOff();
-    if (!dataSudahDikirim) {
-      // Supabase lewat WiFi atau data seluler (GSM). Gagal -> buffer (kirim ulang nanti).
-      bool terkirim = kirimDataKeAPI(hasilPhTerakhir, tssTerakhir);
-      if (!terkirim) {
-        simpanKeBuffer(hasilPhTerakhir, tssTerakhir);
-      }
-      dataSudahDikirim = true;
+    // Supabase lewat WiFi atau data seluler (GSM). Gagal -> buffer (kirim ulang nanti).
+    bool terkirim = kirimDataKeAPI(hasilPhTerakhir, tssTerakhir);
+    if (!terkirim) {
+      simpanKeBuffer(hasilPhTerakhir, tssTerakhir);
     }
-    if (valveBuka()) {
-      dataSudahDikirim = false;
-      timerKurasMulai = millis(); // batas waktu valve buang mulai dihitung
-      state = STATE_AUTO_TUNGGU_KOSONG;
-    }
+    kurasAwalSelesai = false; // siklus berikutnya wajib buang sampel ini dulu
+    waktuSiklusMulai = millis();
+    state = STATE_A_CEK_STOP;
     break;
   }
 

@@ -54,6 +54,15 @@ extern float tssRawTerakhir;
 extern float suhuTssTerakhir; // suhu dari sensor TSS (NAN kalau belum terbaca)
 extern float ntuTerakhir;    // register 6-7 sensor TSS (dugaan NTU), NAN kalau belum terbaca
 extern bool modeOtomatis;
+// Mode manual: true = operator menekan BACA SENSOR di dashboard; taskLoggingManual membaca pH, TSS,
+// dan level SEKALI lalu mengirimnya (Tasks.cpp). Diisi ModeManual.cpp dari params.baca_id.
+extern volatile bool bacaSensorDiminta;
+// Urutan valve siklus otomatis (ModeOtomatis.cpp / ModeKuras.cpp): buang sampel lama di AWAL siklus.
+extern bool kurasAwalSiklus;
+extern bool kurasAwalSelesai;
+extern bool valveSudahDiperintahTutup;
+extern unsigned long valveTutupSelesai;
+void resetSiklusOtomatis(); // batalkan urutan valve yang sedang berjalan (pindah mode)
 
 // Konstanta Parameter (di-define di main.cpp)
 extern const float TINGGI_PASANG_CM;

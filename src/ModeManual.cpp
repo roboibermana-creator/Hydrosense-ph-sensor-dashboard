@@ -50,8 +50,27 @@ static void tutupValveBilaTertunda() {
   }
 }
 
+// Permintaan BACA SENSOR dari dashboard: baris control membawa params.baca_id (detik epoch). Nilai
+// pertama setelah boot/masuk manual hanya jadi acuan (permintaan lama tidak dijalankan ulang).
+volatile bool bacaSensorDiminta = false;
+static long bacaIdTerakhir = 0;
+static bool bacaIdAcuanSiap = false;
+static void periksaPermintaanBaca(long bacaId) {
+  if (!bacaIdAcuanSiap) {
+    bacaIdAcuanSiap = true;
+    bacaIdTerakhir = bacaId;
+    return;
+  }
+  if (bacaId > bacaIdTerakhir) {
+    bacaIdTerakhir = bacaId;
+    bacaSensorDiminta = true;
+    Serial.println(F("[BACA] Diminta dari dashboard -> baca pH, TSS, level sekali"));
+  }
+}
+
 void keluarDariOtomatis(long idBaris) {
   pompaOff();
+  resetSiklusOtomatis(); // siklus berikutnya mulai lagi dengan membuang sampel di chamber
   kolamAlarmReset(); // pindah mode = operator sudah turun tangan
   tutupValveTertunda = true;
   idCommandTanpaValve = idBaris;
@@ -125,6 +144,7 @@ void terimaKontrolAwal(KontrolManual k) {
   if (!k.ok)
     return;
   perintahTerakhir = k;
+  periksaPermintaanBaca(k.bacaId); // pertama kali: hanya acuan
   idCommandBoot = k.id;
   timerPollTerakhir = millis();
   pollSuksesTerakhir = millis();
@@ -150,6 +170,7 @@ bool bacaPerintahManual() {
 
   perintahTerakhir = k;
   pollSuksesTerakhir = millis();
+  periksaPermintaanBaca(k.bacaId);
   return true;
 }
 

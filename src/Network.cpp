@@ -206,6 +206,7 @@ void jaringanMulai() {
 // WIZARD_AKTIF_MS. Selama tidak aktif, poller sekunder lewat GSM diperlambat.
 static const unsigned long WIZARD_AKTIF_MS = 150000UL;
 static volatile unsigned long wizardAktifSampai = 0; // millis(); 0 = tidak aktif
+static volatile unsigned long kalibrasiAktifSampai = 0; // dashboard di halaman KALIBRASI
 // Sinyal "dashboard dibuka" baru bisa diandalkan bila heartbeat lengkap diterima (kolom migrasi 0017
 // ada) dan nilai acuan wizard_ping sudah diketahui. Selama belum, interval hemat TIDAK dipakai:
 // poller tetap cepat, supaya alat tidak lamban merespons dashboard.
@@ -219,6 +220,11 @@ bool wizardAktifSekarang() {
 
 // wifiMs: dipakai saat WiFi tersambung (tanpa kuota). gsmAktifMs: lewat GSM saat dashboard aktif.
 // gsmDiamMs: lewat GSM saat dashboard tidak dipakai.
+bool kalibrasiAktifSekarang() {
+  unsigned long s = kalibrasiAktifSampai;
+  return s != 0 && (long)(millis() - s) < 0;
+}
+
 unsigned long intervalJalur(unsigned long wifiMs, unsigned long gsmAktifMs,
                             unsigned long gsmDiamMs) {
   if (wifiTersambung())
@@ -450,6 +456,7 @@ KontrolManual bacaKontrolDariSupabase() {
   hasil.mode = "otomatis";
   hasil.valveCmd = "tutup";
   hasil.pumpCmd = "berhenti";
+  hasil.bacaId = 0;
 
   if (!internetSiap())
     return hasil;
@@ -478,6 +485,7 @@ KontrolManual bacaKontrolDariSupabase() {
       hasil.mode = String((const char *)(params["mode"] | "otomatis"));
       hasil.valveCmd = String((const char *)(params["valve_cmd"] | "tutup"));
       hasil.pumpCmd = String((const char *)(params["pump_cmd"] | "berhenti"));
+      hasil.bacaId = params["baca_id"] | 0L;
       hasil.ok = true;
     } else {
       Serial.printf("[SUPABASE] Gagal parse kontrol: %s\n", respon.c_str());
@@ -1019,6 +1027,9 @@ static void terapkanBalasanHeartbeat(const String &badan) {
       if (!wizardAktifSekarang())
         Serial.println(F("[JARINGAN] Dashboard aktif -> poller dipercepat"));
       wizardAktifSampai = millis() + WIZARD_AKTIF_MS;
+      // Nilai ping berakhiran "|kal" = operator di halaman KALIBRASI; "|ctl" = halaman kontrol.
+      if (v.endsWith("|kal"))
+        kalibrasiAktifSampai = millis() + WIZARD_AKTIF_MS;
     }
   }
 }

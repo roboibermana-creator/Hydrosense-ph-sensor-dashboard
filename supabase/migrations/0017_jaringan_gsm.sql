@@ -5,6 +5,8 @@
 --   wizard_ping  : diisi dashboard tiap ~45 dtk selama halaman kalibrasi/kontrol dibuka. Alat
 --                  membandingkan nilainya antar-heartbeat (bukan dengan jam): berubah = dashboard
 --                  sedang dipakai -> poller wizard/jadwal dipercepat. Diam -> diperlambat.
+--                  Isinya teks "<waktu ISO>|kal" (halaman Kalibrasi) atau "|ctl" (halaman Kontrol);
+--                  penanda |kal membuat alat membaca sensor berkala di mode manual (wizard kalibrasi).
 --   jaringan, gsm_rssi_dbm, hb_gagal : diisi ALAT di tiap heartbeat, untuk mendiagnosa kenapa alat
 --                  tampak offline (jalur 'gsm'/'wifi', kekuatan sinyal, jumlah heartbeat gagal
 --                  berturut-turut sebelum yang ini).
@@ -12,7 +14,7 @@
 -- Bila firmware baru sudah jalan lebih dulu, alat otomatis jatuh ke heartbeat lama (tanpa kolom
 -- ini) dan mencoba lagi tiap 10 menit, jadi tidak sampai tampak offline.
 alter table public.devices add column if not exists wifi_diminta boolean not null default false;
-alter table public.devices add column if not exists wizard_ping timestamptz;
+alter table public.devices add column if not exists wizard_ping text;
 alter table public.devices add column if not exists jaringan text;
 alter table public.devices add column if not exists gsm_rssi_dbm integer;
 alter table public.devices add column if not exists hb_gagal integer;

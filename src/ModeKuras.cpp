@@ -1,6 +1,7 @@
 // Lane "Kuras Otomatis" (state_machine.workflow.json):
-//   Kuras (valve sudah dibuka di Kirim Data) -> tunggu float switch LOW ->
-//   tutup valve -> kembali ke Cek Stop
+//   Kuras di AWAL siklus (valve dibuka di STATE_AUTO_BACA_LEVEL) -> tunggu float switch LOW ->
+//   tutup valve -> kembali ke awal siklus untuk mengisi chamber.
+//   (Sampel siklus sebelumnya sengaja dibiarkan di chamber sampai di sini.)
 #include "Modes.h"
 #include "Pompa.h"
 
@@ -16,9 +17,19 @@ void handleKurasOtomatis() {
     // (valveTutup false = masih debounce, coba lagi iterasi berikutnya).
     if (!bacaFloatSwitch() || (millis() - timerKurasMulai >= valveMaksMs)) {
       if (valveTutup()) {
-        // Siklus selesai: jeda ke siklus berikutnya dihitung dari SINI.
-        waktuSiklusMulai = millis();
-        state = STATE_A_CEK_STOP;
+        if (kurasAwalSiklus) {
+          // Sampel lama sudah dibuang: lanjut isi chamber. Jeda siklus sudah lewat, jadi tidak
+          // menunggu lagi; motor valve butuh VALVE_TRAVEL_MS untuk menutup sebelum pompa nyala.
+          kurasAwalSiklus = false;
+          kurasAwalSelesai = true;
+          valveSudahDiperintahTutup = true;
+          valveTutupSelesai = millis() + VALVE_TRAVEL_MS;
+          state = STATE_AUTO_BACA_LEVEL;
+        } else {
+          // Jalur lama (tidak lagi dipakai siklus normal): jeda dihitung dari SINI.
+          waktuSiklusMulai = millis();
+          state = STATE_A_CEK_STOP;
+        }
       }
     }
     break;

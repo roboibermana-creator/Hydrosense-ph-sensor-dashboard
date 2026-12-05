@@ -58,6 +58,7 @@ struct KontrolManual {
   String mode;     // "otomatis" | "manual"
   String valveCmd; // "buka" | "tutup"
   String pumpCmd;  // "jalan" | "berhenti"
+  long bacaId;     // params.baca_id (detik epoch dari dashboard); naik = operator menekan BACA SENSOR
 };
 
 // ========================= KALIBRASI TSS (SLOPE & OFFSET) =========================
@@ -81,6 +82,7 @@ void jaringanMulai();
 void setWifiDiminta(bool v);
 bool wifiDimintaSekarang();
 bool wizardAktifSekarang(); // dashboard sedang dibuka di halaman kalibrasi/kontrol
+bool kalibrasiAktifSekarang(); // dashboard sedang di halaman KALIBRASI (wizard butuh pembacaan berkala)
 // Interval request (ms): wifiMs bila WiFi tersambung; selain itu gsmAktifMs saat dashboard aktif,
 // gsmDiamMs saat dashboard tidak dipakai (hemat kuota seluler).
 unsigned long intervalJalur(unsigned long wifiMs, unsigned long gsmAktifMs,

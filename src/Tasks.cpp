@@ -85,23 +85,31 @@ static void taskSerial(void *) {
   }
 }
 
-// ---------------- Logging data real-time di MODE MANUAL ----------------
-// Berjalan di task FreeRTOS sendiri (core 0) supaya pembacaan sensor yang
-// lambat/timeout (Modbus) dan HTTPS TIDAK menahan polling command pompa di
-// loop() utama. Di mode otomatis task ini diam (logging ditangani state
-// machine). Interval diperpanjang kalau sensor tidak menjawab, supaya tidak
-// spam bus RS485.
-// WiFi 15 dtk; lewat GSM 30 dtk saat dashboard dibuka, 60 dtk saat tidak dipakai (hemat kuota).
-static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 60000); }
+// ---------------- Pembacaan sensor di MODE MANUAL ----------------
+// Mode manual TIDAK membaca sensor terus-menerus (hemat kuota GSM & umur sensor). pH, TSS, dan
+// level (radar) dibaca SEKALI tiap operator menekan BACA SENSOR di dashboard (bacaSensorDiminta,
+// ModeManual.cpp). Pengecualian: selama dashboard berada di halaman KALIBRASI, sensor dibaca
+// berkala -- wizard kalibrasi TSS mengambil sampel dari heartbeat (tss_raw) dan butuh nilai segar.
+// Berjalan di task FreeRTOS sendiri (core 0) supaya pembacaan sensor yang lambat/timeout (Modbus)
+// dan HTTPS TIDAK menahan polling command pompa di loop() utama. Di mode otomatis task ini diam
+// (pembacaan ditangani state machine).
+// Interval berkala (kalibrasi): WiFi 15 dtk; lewat GSM 30 dtk.
+static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 30000); }
 static const unsigned long INTERVAL_LOG_GAGAL_MS = 60000;
 
 static void taskLoggingManual(void *) {
-  unsigned long tunggu = intervalLogManualMs();
+  unsigned long berkalaBerikut = 0; // millis(); baca berkala berikutnya (hanya saat kalibrasi)
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(tunggu));
-    tunggu = intervalLogManualMs();
+    vTaskDelay(pdMS_TO_TICKS(500)); // hanya memeriksa penanda lokal, tanpa request jaringan
     if (modeOtomatis || !internetSiap())
       continue;
+    const bool diminta = bacaSensorDiminta;
+    const bool berkala =
+        kalibrasiAktifSekarang() && (long)(millis() - berkalaBerikut) >= 0;
+    if (!diminta && !berkala)
+      continue;
+    bacaSensorDiminta = false;
+    berkalaBerikut = millis() + intervalLogManualMs();
 
     HasilPH hasil;
     hasil.valid = false;
@@ -116,12 +124,13 @@ static void taskLoggingManual(void *) {
     if (!hasil.valid && tssRaw == 0.0f) {
       Serial.println(F("[LOG] Sensor pH & TSS tidak menjawab -- data tidak "
                        "dikirim."));
-      // Sensor diam: perpanjang interval supaya tidak spam bus RS485.
-      tunggu = INTERVAL_LOG_GAGAL_MS;
+      // Sensor diam: perpanjang interval berkala supaya tidak spam bus RS485.
+      berkalaBerikut = millis() + INTERVAL_LOG_GAGAL_MS;
       continue;
     }
+    // kirimDataKeAPI juga membaca radar dan mengirim level air dalam baris yang sama.
     bool ok = kirimDataKeAPI(hasil, tss);
-    Serial.printf("[LOG] pH=%s TSS=%.2f -> %s\n",
+    Serial.printf("[LOG] (%s) pH=%s TSS=%.2f -> %s\n", diminta ? "diminta" : "berkala",
                   hasil.valid ? String(hasil.ph, 2).c_str() : "n/a", tss,
                   ok ? "terkirim" : "GAGAL kirim");
   }
@@ -134,7 +143,8 @@ static void taskLoggingManual(void *) {
 static void taskKirimLevel(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 15000, 60000)));
-    if (!internetSiap())
+    // Mode manual: level (radar) hanya dibaca saat BACA SENSOR ditekan (ikut baris pH/TSS).
+    if (!modeOtomatis || !internetSiap())
       continue;
     float levelPercent = 0.0, distanceCm = 0.0, currentMa = 0.0;
     readTankSensor(levelPercent, distanceCm, currentMa);
