@@ -701,19 +701,27 @@ body {
 .float-lamp {
   flex: none;
   align-self: center;
-  width: 14px;
-  height: 14px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: #9aa3ab;
-  border: 2px solid rgba(0, 0, 0, 0.35);
+  border: 3px solid rgba(0, 0, 0, 0.35);
+}
+.valve-metrics .float-item {
+  align-items: center;
+  gap: 12px;
+}
+.valve-metrics .float-item b {
+  font-size: 24px;
+  line-height: 1.1;
 }
 .float-lamp.is-ok {
   background: #1fc46a;
-  box-shadow: 0 0 8px #1fc46a;
+  box-shadow: 0 0 14px #1fc46a;
 }
 .float-lamp.is-full {
   background: #e5332a;
-  box-shadow: 0 0 8px #e5332a;
+  box-shadow: 0 0 14px #e5332a;
 }
 @keyframes pipe-flow {
   to {
