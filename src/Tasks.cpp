@@ -91,8 +91,8 @@ static void taskSerial(void *) {
 // loop() utama. Di mode otomatis task ini diam (logging ditangani state
 // machine). Interval diperpanjang kalau sensor tidak menjawab, supaya tidak
 // spam bus RS485.
-// WiFi 15 dtk; lewat GSM 30 dtk (hemat kuota data seluler).
-static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 30000); }
+// WiFi 15 dtk; lewat GSM 30 dtk saat dashboard dibuka, 60 dtk saat tidak dipakai (hemat kuota).
+static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 60000); }
 static const unsigned long INTERVAL_LOG_GAGAL_MS = 60000;
 
 static void taskLoggingManual(void *) {

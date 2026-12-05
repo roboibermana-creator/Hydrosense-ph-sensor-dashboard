@@ -134,7 +134,13 @@ void terimaKontrolAwal(KontrolManual k) {
 bool bacaPerintahManual() {
   // Throttle maksimal INTERVAL_POLL_MS supaya tidak spam HTTP tiap iterasi
   // loop().
-  if (millis() - timerPollTerakhir < intervalJalur(1000, 3000, 3000))
+  // Poll perintah: WiFi 1 dtk; lewat GSM 3 dtk saat dashboard dibuka ATAU pompa sedang menyala
+  // (pengaman 'komunikasi putus 60 dtk' butuh poll rapat saat pompa jalan); selain itu 15 dtk
+  // (tidak ada operator di dashboard). Perintah pertama setelah dashboard dibuka tertunda
+  // paling lama 15 dtk, lalu kembali 3 dtk begitu alat mendeteksi dashboard aktif.
+  const unsigned long selang =
+      pumpState ? intervalJalur(1000, 3000, 3000) : intervalJalur(1000, 3000, 15000);
+  if (millis() - timerPollTerakhir < selang)
     return false;
   timerPollTerakhir = millis();
 

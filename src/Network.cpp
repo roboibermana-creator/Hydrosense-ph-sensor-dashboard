@@ -206,6 +206,11 @@ void jaringanMulai() {
 // WIZARD_AKTIF_MS. Selama tidak aktif, poller sekunder lewat GSM diperlambat.
 static const unsigned long WIZARD_AKTIF_MS = 150000UL;
 static volatile unsigned long wizardAktifSampai = 0; // millis(); 0 = tidak aktif
+// Sinyal "dashboard dibuka" baru bisa diandalkan bila heartbeat lengkap diterima (kolom migrasi 0017
+// ada) dan nilai acuan wizard_ping sudah diketahui. Selama belum, interval hemat TIDAK dipakai:
+// poller tetap cepat, supaya alat tidak lamban merespons dashboard.
+static bool wizardPingBaseline = false;
+static bool hbKolomBaruOk = true;
 
 bool wizardAktifSekarang() {
   unsigned long s = wizardAktifSampai;
@@ -218,7 +223,9 @@ unsigned long intervalJalur(unsigned long wifiMs, unsigned long gsmAktifMs,
                             unsigned long gsmDiamMs) {
   if (wifiTersambung())
     return wifiMs;
-  return wizardAktifSekarang() ? gsmAktifMs : gsmDiamMs;
+  if (!hbKolomBaruOk || !wizardPingBaseline || wizardAktifSekarang())
+    return gsmAktifMs;
+  return gsmDiamMs;
 }
 // Internet tersedia lewat WiFi ATAU data seluler (SIM7600, Gsm.cpp).
 bool internetSiap() { return wifiTersambung() || gsmSiap(); }
@@ -997,7 +1004,6 @@ static bool jsonAmbil(const String &j, const char *kunci, String &out) {
 //                   Dibandingkan dengan nilai sebelumnya (bukan dengan jam), jadi tidak
 //                   bergantung pada jam alat.
 static String wizardPingTerakhir = "";
-static bool wizardPingBaseline = false;
 static void terapkanBalasanHeartbeat(const String &badan) {
   String v;
   if (jsonAmbil(badan, "wifi_diminta", v))
@@ -1021,7 +1027,6 @@ static void terapkanBalasanHeartbeat(const String &badan) {
 // PATCH dengan 4xx -> alat dianggap offline. Maka bila 4xx, kirim ulang tanpa kolom tambahan
 // dan coba lagi payload lengkap tiap 10 menit.
 static int hbGagalBeruntun = 0; // heartbeat gagal berturut-turut sebelum yang sekarang
-static bool hbKolomBaruOk = true;
 static unsigned long hbKolomBaruCobaLagi = 0;
 
 bool kirimHeartbeatKeSupabase(const char *mode, const char *fase,
