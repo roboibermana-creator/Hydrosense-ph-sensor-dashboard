@@ -68,7 +68,7 @@ if (role === "operator") {
     { initMinAir },
     { initJaringan },
   ] = await Promise.all([
-    import("./control.js?v=20261206a"),
+    import("./control.js?v=20261207a"),
     import("./calibration-tss.js?v=20261127a"),
     import("./tss-factor.js?v=20261108c"),
     import("./ph-calibration.js?v=20261106g"),

@@ -124,6 +124,9 @@ export function initControl() {
   // valve/pompa fisik saat mode = "manual".
   let bacaId = 0;
   let bacaSibuk = false;
+  // Detik epoch penekanan pompa ON terakhir. Alat yang mengunci pompa karena float switch penuh
+  // hanya melepasnya bila angka ini naik (tombol valve/BACA SENSOR tidak ikut melepas kunci).
+  let pompaId = 0;
   async function sendControlCommand() {
     sending = true;
     setControlStatus("MENGIRIM PERINTAH...", false);
@@ -139,6 +142,7 @@ export function initControl() {
           // Permintaan BACA SENSOR terakhir (detik epoch); dibawa terus supaya tidak hilang bila
           // operator menekan toggle sebelum alat sempat membacanya. Alat hanya bereaksi bila naik.
           ...(bacaId ? { baca_id: bacaId } : {}),
+          ...(pompaId ? { pompa_id: pompaId } : {}),
         },
       };
       const { error } = await supabase
@@ -427,6 +431,7 @@ export function initControl() {
           tampilkanAlatOffline();
           return;
         }
+        pompaId = Math.floor(Date.now() / 1000);
       }
       sendControlCommand();
     });
