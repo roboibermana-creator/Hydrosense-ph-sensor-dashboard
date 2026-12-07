@@ -12,6 +12,8 @@ float thHigh = 80.0;
 
 static volatile bool sensorOk = true;
 bool levelSensorValid() { return sensorOk; }
+static volatile float arusMentahMa = 0.0f;
+float levelArusMentahMa() { return arusMentahMa; }
 
 void sensorBegin() {
   analogSetPinAttenuation(ADC_PIN, ADC_11db); // supaya bisa baca sampai ~3.3V
@@ -32,7 +34,8 @@ void readTankSensor(float &levelPercent, float &distanceCm, float &currentMa) {
   // Arus loop dari tegangan converter: I = V / R_sense (SEN0262: 120 ohm).
   // Dulu dipetakan 0 V = 4 mA dan 3 V = 20 mA, yang salah untuk modul ini.
   float rawMa = vOut / SENSE_RESISTOR_OHM * 1000.0f;
-  sensorOk = rawMa >= 3.6f && rawMa <= 21.0f; // di luar ini = loop putus / sensor rusak
+  arusMentahMa = rawMa;
+  sensorOk = arusRadarValid(rawMa);
   currentMa = constrain(rawMa, I_MIN_MA, I_MAX_MA);
 
   // Level% relatif terhadap tinggi maksimum (jarak sensor ke dasar kolam),

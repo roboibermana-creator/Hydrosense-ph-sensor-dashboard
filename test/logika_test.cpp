@@ -39,6 +39,14 @@ static_assert(dekat(tinggiAirCm(12.0f, 4, 20, 500, 300, false), 250),
 static_assert(dekat(tinggiAirCm(20.0f, 4, 20, 500, 300, false), 300),
               "mode level dibatasi maksimum");
 
+// ---- Radar terbaca atau putus (arus mentah, sebelum dibatasi 4-20 mA) ----
+static_assert(!arusRadarValid(0.0f), "loop putus tidak boleh dianggap terbaca");
+static_assert(!arusRadarValid(3.5f), "di bawah 3,6 mA = gangguan");
+static_assert(arusRadarValid(3.6f), "batas bawah masih terbaca");
+static_assert(arusRadarValid(12.0f), "tengah rentang");
+static_assert(arusRadarValid(21.0f), "batas atas masih terbaca");
+static_assert(!arusRadarValid(21.5f), "di atas 21 mA = gangguan");
+
 // ---- Valve manual setelah keluar dari otomatis ----
 static_assert(!bolehPerintahValve(true, 11, 10, true),
               "selama tutup paksa tertunda, perintah valve menunggu");

@@ -74,6 +74,11 @@ static void taskSerial(void *) {
       char command = Serial.read();
       if (command == '\r' || command == '\n' || command == ' ')
         continue;
+      // Pantau radar tidak memakai bus Modbus: jangan tahan mutex selama dipantau.
+      if (command == 'W' || command == 'w') {
+        pantauRadarSerial();
+        continue;
+      }
       if (!kunciModbus(30000)) {
         Serial.println(F("[SERIAL] Bus Modbus sibuk, coba lagi."));
         continue;
@@ -148,6 +153,11 @@ static void taskKirimLevel(void *) {
       continue;
     float levelPercent = 0.0, distanceCm = 0.0, currentMa = 0.0;
     readTankSensor(levelPercent, distanceCm, currentMa);
+    if (!levelSensorValid()) { // radar putus: jangan kirim level palsu
+      Serial.printf("[LEVEL] Radar tidak terbaca (%.2f mA) -- level tidak dikirim\n",
+                    levelArusMentahMa());
+      continue;
+    }
     if (!kirimLevelKeAPI(levelPercent, distanceCm))
       Serial.println(F("[LEVEL] GAGAL kirim level ke Supabase"));
   }

@@ -343,7 +343,9 @@ bool kirimDataKeAPI(HasilPH hasilPh, float tss) {
   else if (isfinite(suhuTssTerakhir))
     suhuStr = String(suhuTssTerakhir, 1);
   payload += "\"water_temperature\":" + suhuStr + ",";
-  payload += "\"water_level\":" + String(levelPercent, 1);
+  // Radar putus -> kosong. Tanpa ini arus 0 mA terbaca sebagai kolam penuh (100%).
+  payload += "\"water_level\":" +
+             (levelSensorValid() ? String(levelPercent, 1) : String("null"));
   payload += "}";
 
   // Kirim langsung kalau online. Kalau offline / gagal kirim, simpan ke SD

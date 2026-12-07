@@ -35,6 +35,7 @@ void cekPerintahOtaDariWeb();
 
 // --- SerialMenu.cpp ---
 void tampilkanMenuSerial();
+void pantauRadarSerial(); // tidak memakai Modbus
 void prosesPerintahSerial(char command); // pemanggil memegang mutex Modbus
 void kirimDataManualSekarang();
 

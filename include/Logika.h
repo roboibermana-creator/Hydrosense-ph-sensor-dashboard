@@ -36,6 +36,12 @@ constexpr float tinggiAirCm(float arusMa, float iMinMa, float iMaksMa,
       0.0f, maksCm);
 }
 
+// Arus MENTAH (sebelum dibatasi 4-20 mA) di luar 3,6-21 mA = loop putus / sensor
+// rusak; bacaannya tidak boleh dipakai sebagai level.
+constexpr bool arusRadarValid(float arusMentahMa) {
+  return arusMentahMa >= 3.6f && arusMentahMa <= 21.0f;
+}
+
 // ---------------- Valve di mode manual ----------------
 constexpr bool bolehPerintahValve(bool tutupTertunda, long idBaris,
                                   long idDiabaikan, bool perintahBeda) {

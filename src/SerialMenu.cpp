@@ -2,6 +2,8 @@
 // Dijalankan oleh taskSerial; pemanggil sudah memegang mutex Modbus.
 #include "App.h"
 #include "Kolam.h"
+#include "Level_Sensor.h"
+#include "Logika.h"
 #include "Rain.h"
 #include "SdQueue.h"
 #include <math.h>
@@ -37,6 +39,38 @@ static bool bacaAngkaSerial(const char *prompt, float &out) {
   return true;
 }
 
+// Cetak bacaan radar tiap detik untuk dicocokkan dengan meteran. Berhenti bila ada
+// huruf dikirim, atau otomatis setelah 2 menit.
+void pantauRadarSerial() {
+  Serial.println(F("[RADAR] Pantau tiap 1 dtk (kirim huruf apa saja untuk berhenti)"));
+  const unsigned long mulai = millis();
+  while (millis() - mulai < 120000UL) {
+    float level = 0, jarakDibatasi = 0, arus = 0;
+    readTankSensor(level, jarakDibatasi, arus);
+    const float mentah = levelArusMentahMa();
+    const float volt = mentah * SENSE_RESISTOR_OHM / 1000.0f;
+    if (!levelSensorValid()) {
+      Serial.printf("[RADAR] %.3f V | %.2f mA | SENSOR PUTUS / tidak terbaca\n", volt, mentah);
+    } else {
+      const float bacaan = bacaanRadarCm(arus, I_MIN_MA, I_MAX_MA, RADAR_RANGE_CM);
+      Serial.printf("[RADAR] %.3f V | %.2f mA | %s %.1f cm | level %.1f%% (maks %.0f cm)\n",
+                    volt, mentah, SENSOR_INVERTED ? "jarak" : "tinggi", bacaan, level,
+                    (double)kolamMaxAirCm());
+    }
+    for (int i = 0; i < 50; i++) {
+      delay(20);
+      while (Serial.available()) {
+        const char c = (char)Serial.read();
+        if (c != '\r' && c != '\n' && c != ' ') {
+          Serial.println(F("[RADAR] Berhenti."));
+          return;
+        }
+      }
+    }
+  }
+  Serial.println(F("[RADAR] Berhenti (2 menit)."));
+}
+
 void tampilkanMenuSerial() {
   Serial.println("\n=== Hydrosense Inlet System ===");
   Serial.println("COMMAND KALIBRASI PH SENSOR:");
@@ -61,6 +95,7 @@ void tampilkanMenuSerial() {
   Serial.println(" Y = Status rain gauge (ketukan, mm/ketukan, hari ini)");
   Serial.println(" Z = Nolkan total hujan hari ini");
   Serial.println(" J = Set tinggi air maksimum & batas minimal kolam (cm)");
+  Serial.println(" W = Pantau radar level (volt, mA, jarak, level) tiap 1 detik");
   Serial.println(" M = Set mm per ketukan (ketik angka lalu Enter)");
   Serial.println(" B / E = Kalibrasi rain gauge dengan air takaran (B mulai, E selesai)");
   Serial.println(
