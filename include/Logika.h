@@ -42,6 +42,14 @@ constexpr bool arusRadarValid(float arusMentahMa) {
   return arusMentahMa >= 3.6f && arusMentahMa <= 21.0f;
 }
 
+// ---------------- Kunci float switch di mode manual ----------------
+// Sekali chamber penuh saat pompa diminta jalan, pompa terkunci OFF walau float
+// switch kembali LOW. Lepas bila perintah "berhenti" atau tombol ON ditekan lagi.
+constexpr bool kunciFloatBaru(bool terkunci, bool floatPenuh, bool mintaJalan,
+                              bool tekanOnBaru) {
+  return mintaJalan && (floatPenuh || (terkunci && !tekanOnBaru));
+}
+
 // ---------------- Valve di mode manual ----------------
 constexpr bool bolehPerintahValve(bool tutupTertunda, long idBaris,
                                   long idDiabaikan, bool perintahBeda) {

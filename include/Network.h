@@ -59,6 +59,7 @@ struct KontrolManual {
   String valveCmd; // "buka" | "tutup"
   String pumpCmd;  // "jalan" | "berhenti"
   long bacaId;     // params.baca_id (detik epoch dari dashboard); naik = operator menekan BACA SENSOR
+  long pompaId;    // params.pompa_id (detik epoch); naik = operator menekan pompa ON lagi
 };
 
 // ========================= KALIBRASI TSS (SLOPE & OFFSET) =========================

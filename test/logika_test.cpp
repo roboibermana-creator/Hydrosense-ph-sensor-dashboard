@@ -47,6 +47,21 @@ static_assert(arusRadarValid(12.0f), "tengah rentang");
 static_assert(arusRadarValid(21.0f), "batas atas masih terbaca");
 static_assert(!arusRadarValid(21.5f), "di atas 21 mA = gangguan");
 
+// ---- Kunci float switch di mode manual ----
+// kunciFloatBaru(terkunci, floatPenuh, mintaJalan, tekanOnBaru)
+static_assert(kunciFloatBaru(false, true, true, false),
+              "chamber penuh saat diminta jalan harus mengunci");
+static_assert(kunciFloatBaru(true, false, true, false),
+              "float kembali 0 tidak boleh menyalakan pompa lagi");
+static_assert(!kunciFloatBaru(true, false, true, true),
+              "tombol ON ditekan lagi melepas kunci");
+static_assert(kunciFloatBaru(true, true, true, true),
+              "ON ditekan saat masih penuh tetap terkunci");
+static_assert(!kunciFloatBaru(true, false, false, false),
+              "perintah berhenti melepas kunci");
+static_assert(!kunciFloatBaru(false, false, true, false),
+              "tanpa pernah penuh tidak terkunci");
+
 // ---- Valve manual setelah keluar dari otomatis ----
 static_assert(!bolehPerintahValve(true, 11, 10, true),
               "selama tutup paksa tertunda, perintah valve menunggu");

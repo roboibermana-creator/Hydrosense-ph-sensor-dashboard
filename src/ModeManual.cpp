@@ -32,6 +32,17 @@ static unsigned long pompaManualMulai = 0;   // 0 = pompa sedang mati
 static unsigned long pollSuksesTerakhir = 0; // millis() fetch command terakhir yang berhasil
 static bool kunciPengamanPompa = false;      // true = pompa terkunci OFF sampai command diulang
 
+// Kunci float switch (kunciFloatBaru di Logika.h) dan pompa_id saat chamber penuh.
+static bool kunciFloat = false;
+static long pompaIdSaatPenuh = 0;
+static void perbaruiKunciFloat(bool floatPenuh) {
+  const bool mintaJalan = perintahTerakhir.pumpCmd == "jalan";
+  kunciFloat = kunciFloatBaru(kunciFloat, floatPenuh, mintaJalan,
+                              perintahTerakhir.pompaId > pompaIdSaatPenuh);
+  if (floatPenuh)
+    pompaIdSaatPenuh = perintahTerakhir.pompaId;
+}
+
 // Tutup paksa valve setelah keluar dari otomatis (lihat keluarDariOtomatis).
 static bool tutupValveTertunda = false;
 static long idCommandTanpaValve = -1; // valve_cmd di baris ini diabaikan
@@ -104,10 +115,11 @@ void handleModeManual() {
   periksaPengamanPompaManual();
   tutupValveBilaTertunda();
   // KUNCI MUTLAK: float switch HIGH -> pompa langsung dimatikan SEKARANG,
-  // tidak menunggu siklus poll perintah (INTERVAL_POLL_MS). Selama float
-  // HIGH, pompa tetap terkunci OFF walau command web = "jalan".
+  // tidak menunggu siklus poll perintah (INTERVAL_POLL_MS). Pompa tetap
+  // terkunci OFF, juga setelah float kembali LOW, sampai ON ditekan lagi.
   if (pumpState && bacaFloatSwitch()) {
     pompaOff();
+    perbaruiKunciFloat(true);
     Serial.println("[INTERLOCK] Float switch HIGH -> pompa dimatikan & dikunci OFF");
   }
   // Cek & eksekusi command SECEPAT mungkin (throttle hanya oleh
@@ -174,15 +186,6 @@ bool bacaPerintahManual() {
   return true;
 }
 
-// Interlock pompa (cegah pompa nyala saat chamber penuh) AKTIF di mode manual:
-// dipakai di jalankanPerintahPompaValve(). Valve tetap tanpa syarat.
-bool interlockAman() {
-  if (perintahTerakhir.pumpCmd == "jalan" && bacaFloatSwitch()) {
-    return false;
-  }
-  return true;
-}
-
 void tolakPerintahDenganAlert() {
   tampilkanError(
       "Perintah manual ditolak - interlock tidak aman (chamber sudah penuh)");
@@ -208,9 +211,8 @@ void jalankanPerintahPompaValve() {
   }
 
   // Interlock pompa: command "jalan" ditolak (dan pompa dimatikan bila sedang
-  // jalan) selama float switch menandakan chamber penuh. Dievaluasi tiap poll,
-  // jadi pompa juga berhenti kalau chamber penuh saat sedang berjalan, dan
-  // otomatis jalan lagi kalau command masih "jalan" dan chamber sudah turun.
+  // jalan) bila float switch menandakan chamber penuh. Penolakan TERKUNCI:
+  // pompa tidak menyala sendiri saat chamber turun (perbaruiKunciFloat).
   static bool interlockSedangMenolak = false;
   String pumpEfektif = tahanAktuatorBoot ? "berhenti" : perintahTerakhir.pumpCmd;
   // Kunci pengaman dilepas hanya setelah command web bukan "jalan" (operator
@@ -219,7 +221,9 @@ void jalankanPerintahPompaValve() {
     kunciPengamanPompa = false;
   if (kunciPengamanPompa)
     pumpEfektif = "berhenti";
-  if (INTERLOCK_POMPA_MANUAL && pumpEfektif == "jalan" && !interlockAman()) {
+  if (!tahanAktuatorBoot)
+    perbaruiKunciFloat(bacaFloatSwitch());
+  if (kunciFloat) {
     pumpEfektif = "berhenti";
     if (!interlockSedangMenolak) {
       Serial.printf("[INTERLOCK] Pompa DITOLAK: float switch (GPIO%d) = HIGH "
@@ -249,7 +253,9 @@ void jalankanPerintahPompaValve() {
   // Laporkan status asli pompa ke dashboard hanya saat berubah (diulang tiap
   // poll kalau kirim gagal).
   static int laporanTerakhir = -1; // 0 = berhenti, 1 = jalan, 2 = ditolak
-  int laporanSekarang = interlockSedangMenolak ? 2 : (pumpState ? 1 : 0);
+  int laporanSekarang = (INTERLOCK_POMPA_MANUAL && interlockSedangMenolak)
+                            ? 2
+                            : (pumpState ? 1 : 0);
   // Heartbeat tiap 30 detik walau status tidak berubah, supaya dashboard tahu
   // alat masih online (di mode manual data pH/TSS tidak dikirim).
   static unsigned long heartbeatTerakhir = 0;

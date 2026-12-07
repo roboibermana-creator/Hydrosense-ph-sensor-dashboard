@@ -114,7 +114,6 @@ void simpanKeBuffer(HasilPH hasilPh, float tss);
 
 // ---------------- Fungsi Dummy Mode Manual ----------------
 bool bacaPerintahManual();
-bool interlockAman();
 void tolakPerintahDenganAlert();
 void jalankanPerintahPompaValve();
 void terimaKontrolAwal(

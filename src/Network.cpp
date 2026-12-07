@@ -459,6 +459,7 @@ KontrolManual bacaKontrolDariSupabase() {
   hasil.valveCmd = "tutup";
   hasil.pumpCmd = "berhenti";
   hasil.bacaId = 0;
+  hasil.pompaId = 0;
 
   if (!internetSiap())
     return hasil;
@@ -488,6 +489,7 @@ KontrolManual bacaKontrolDariSupabase() {
       hasil.valveCmd = String((const char *)(params["valve_cmd"] | "tutup"));
       hasil.pumpCmd = String((const char *)(params["pump_cmd"] | "berhenti"));
       hasil.bacaId = params["baca_id"] | 0L;
+      hasil.pompaId = params["pompa_id"] | 0L;
       hasil.ok = true;
     } else {
       Serial.printf("[SUPABASE] Gagal parse kontrol: %s\n", respon.c_str());
