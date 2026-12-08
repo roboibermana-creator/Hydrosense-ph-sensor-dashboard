@@ -1,11 +1,12 @@
-// Kolom teks "Status Kolam" di Dashboard Utama: memberi tahu bila jadwal otomatis DITOLAK karena air
-// kolam kering (atau sensor level kolam rusak). Alat mengabarkannya lewat kolom devices.fase
-// (diisi firmware, Kolam.cpp). Dipakai semua peran (baca saja).
-import { supabase, DEVICE_ID, el } from "./core.js";
-import { alatSegar } from "./alat-status.js?v=20261204c";
+// Spanduk di Dashboard Utama, dibaca dari baris alat (devices), untuk semua peran:
+//   - "Status Kolam": siklus otomatis ditolak karena air kering / sensor level rusak
+//   - pompa sedang menyala
+//   - peringatan pompa/relay bermasalah (fase berawalan "ALARM", diisi firmware saat batas waktu
+//     pompa habis tetapi float switch tidak penuh)
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208d";
+import { alatSegar } from "./alat-status.js?v=20261208d";
 
 const POLL_MS = 5000;
-// Batas offline: lihat alatSegar() di core.js.
 
 function tampil(st, teks) {
   const box = el("kolamStatus");
@@ -15,20 +16,31 @@ function tampil(st, teks) {
   t.textContent = teks;
 }
 
+function tampilPompa(nyala, alarm) {
+  const p = el("pompaBanner");
+  if (p) p.hidden = !nyala;
+  const a = el("pompaAlarm");
+  if (a) a.hidden = !alarm;
+}
+
 async function poll() {
   try {
     const { data, error } = await supabase
       .from("devices")
-      .select("mode, fase, heartbeat_at")
+      .select("mode, fase, heartbeat_at, pompa_nyala")
       .eq("project", "hydrosense")
       .eq("name", DEVICE_ID)
       .maybeSingle();
     if (error || !data) return tampil("netral", "Menunggu data alat…");
     const segar = alatSegar(data.heartbeat_at);
+    const fase = String(data.fase || "");
+    // Alarm tetap ditampilkan walau alat lalu offline: harus dicek ke lokasi.
+    const alarm = data.mode === "otomatis" && fase.startsWith("ALARM");
+    tampilPompa(segar && data.pompa_nyala === true, alarm);
     if (!segar) return tampil("netral", "Alat offline — status kolam tidak diketahui");
     if (data.mode !== "otomatis")
       return tampil("netral", "Mode manual — pemeriksaan air kolam hanya berlaku di jadwal otomatis");
-    const fase = String(data.fase || "");
+    if (alarm) return tampil("alarm", "Jadwal otomatis DIHENTIKAN karena peringatan pompa");
     if (fase.startsWith("air kolam kering"))
       return tampil("alarm", "AIR KOLAM KERING — jadwal otomatis ditolak sampai air naik");
     if (fase.startsWith("sensor level kolam"))

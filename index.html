@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#1f292a" />
     <title>HydroSense — IoT Monitor</title>
     <link rel="icon" href="gambarpixel/logo-hydrosense.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=20261206b" />
-    <link rel="stylesheet" href="layout.css?v=20261208a" />
+    <link rel="stylesheet" href="style.css?v=20261208d" />
+    <link rel="stylesheet" href="layout.css?v=20261208d" />
     <link rel="stylesheet" href="theme-industrial.css?v=20261101d" />
-    <link rel="stylesheet" href="theme-hmi.css?v=20261127a" />
+    <link rel="stylesheet" href="theme-hmi.css?v=20261208d" />
     <link rel="stylesheet" href="edit-layout.css?v=20261105b" />
     <link rel="stylesheet" href="access.css?v=20261106a" />
   </head>
@@ -138,6 +138,14 @@
             <span class="kolam-label">STATUS KOLAM</span>
             <span class="kolam-teks" id="kolamTeks">Menunggu data alat…</span>
           </div>
+          <div class="hmi-kolam" id="pompaAlarm" data-st="alarm" role="alert" hidden>
+            <span class="kolam-label">PERINGATAN</span>
+            <span class="kolam-teks">POMPA ATAU RELAY BERMASALAH — waktu pompa habis tetapi float switch tidak penuh. Cek ke lokasi.</span>
+          </div>
+          <div class="hmi-kolam" id="pompaBanner" data-st="pompa" role="status" hidden>
+            <span class="kolam-label">POMPA</span>
+            <span class="kolam-teks">POMPA SEDANG MENYALA</span>
+          </div>
 
           <div class="hmi-kpis">
             <!-- pH -->
@@ -210,22 +218,21 @@
                   <span class="kpi-ic"
                     ><svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                       <path d="M3 15c3-2 6 2 9 0s6 2 9 0M3 19c3-2 6 2 9 0s6 2 9 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></span
-                  >LEVEL
+                  >TINGGI AIR
                 </div>
                 <span class="hmi-pill" id="wlPill">--</span>
               </div>
               <div class="kpi-val">
-                <b id="wlNowSummary">-</b><span>%</span>
+                <b id="wlNowSummary">-</b><span>cm</span>
               </div>
               <div class="kpi-sub">
-                Jarak sensor <b id="distNowSummary">-</b> cm
+                Batas minimal siklus <b id="wlMinText">-</b> cm
               </div>
               <div class="kpi-bar">
                 <div class="fill" id="wlFill" style="width: 0%"></div>
-                <div class="mark" style="left: 20%"></div>
-                <div class="mark" style="left: 90%"></div>
+                <div class="mark" id="wlMinMark" style="left: 4%"></div>
               </div>
-              <div class="kpi-scale"><span>0</span><span>LOW 20% · HIGH 90%</span><span>100</span></div>
+              <div class="kpi-scale"><span>0</span><span>tinggi kolam (cm)</span><span id="wlMaxText">500</span></div>
               <div class="kpi-foot">
                 Status <b id="wlStatusSummaryText">-</b>
                 <span>Rata-rata <b id="avgWlSummary">--</b></span>
@@ -245,10 +252,10 @@
                 <span class="hmi-pill" id="rainPill">--</span>
               </div>
               <div class="kpi-val">
-                <b id="rainNow">-</b><span>mm/jam</span>
+                <b id="rainToday">-</b><span>mm hari ini</span>
               </div>
               <div class="kpi-sub">
-                Hari ini <b id="rainToday">-</b> mm
+                Saat ini <b id="rainNow">-</b> mm/jam
               </div>
               <div class="kpi-bar">
                 <div class="fill" id="rainFill" style="width: 0%"></div>
@@ -298,6 +305,7 @@
                   ><button type="button" data-metric="wl">Level</button
                   ><button type="button" data-metric="rain">Hujan</button>
                 </div>
+                <span class="pilih-rentang"></span>
                 <button type="button" class="hmi-btn" id="eksporBuka" title="Unduh data pH dan TSS ke Excel">Ekspor Excel</button>
               </div>
               <div class="hmi-chart">
@@ -356,11 +364,14 @@
               <section class="hmi-card hmi-lokasi-card" id="lokasiCard" data-min-role="tamu">
                 <div class="panel-h">
                   <h2>LOKASI ALAT</h2>
-                  <a href="#" class="hmi-link" id="lokasiLink" target="_blank" rel="noopener" hidden>Buka peta →</a>
                 </div>
                 <div class="lokasi-body">
-                  <iframe id="lokasiPeta" title="Peta lokasi alat" loading="lazy" hidden></iframe>
-                  <p class="lokasi-teks" id="lokasiTeks">Belum ada data lokasi dari GPS alat.</p>
+                  <p class="lokasi-teks" id="lokasiTeks">Memuat…</p>
+                  <div class="lokasi-edit" data-min-role="operator">
+                    <input type="text" id="lokasiInput" maxlength="200" placeholder="Mis. Inlet settling pond 2, blok utara" aria-label="Lokasi alat" />
+                    <button type="button" class="hmi-btn" id="lokasiSimpan">Simpan</button>
+                    <small id="lokasiStatus" role="status"></small>
+                  </div>
                 </div>
               </section>
               <section class="hmi-card hmi-alarm-card">
@@ -440,7 +451,7 @@
           </section>
           <section class="data-panel telemetry-panel" id="telemetry">
             <div class="panel-heading">
-              <span>TELEMETRY HISTORY</span><small>LAST 60 MINUTES</small>
+              <span>TELEMETRY HISTORY</span><span class="pilih-rentang"></span>
             </div>
             <div class="chart-wrap">
               <canvas
@@ -531,7 +542,7 @@
           </section>
           <section class="data-panel telemetry-panel">
             <div class="panel-heading">
-              <span>TSS TELEMETRY</span><small>LAST 60 MINUTES</small>
+              <span>TSS TELEMETRY</span><span class="pilih-rentang"></span>
             </div>
             <div class="chart-wrap">
               <canvas
@@ -573,7 +584,7 @@
         <main class="dashboard-grid page-content" id="page-water-level" data-min-role="tamu">
           <section class="data-panel ph-panel">
             <div class="panel-heading">
-              <span>CURRENT TANK LEVEL</span><i>LIVE</i>
+              <span>TINGGI AIR KOLAM</span><i>LIVE</i>
             </div>
             <div class="reading">
               <img
@@ -581,14 +592,14 @@
                 src="gambarpixel/level-main-tank.svg"
                 alt="Water Level"
               />
-              <div><strong id="wlNow">0</strong><span>%</span></div>
+              <div><strong id="wlNow">-</strong><span>cm</span></div>
             </div>
             <div class="panel-footer">
               <span>STATUS:</span><b id="wlStatus">SAFE</b
               ><span class="signal">&#9679; &#9679; &#9679;</span>
             </div>
           </section>
-          <section class="data-panel voltage-panel">
+          <section class="data-panel voltage-panel" style="display: none">
             <div class="panel-heading">
               <span>ECHO DISTANCE</span><i>STABLE</i>
             </div>
@@ -607,7 +618,7 @@
           </section>
           <section class="data-panel telemetry-panel">
             <div class="panel-heading">
-              <span>LEVEL TELEMETRY</span><small>LAST 60 MINUTES</small>
+              <span>LEVEL TELEMETRY</span><span class="pilih-rentang"></span>
             </div>
             <div class="chart-wrap">
               <canvas
@@ -648,17 +659,6 @@
         <!-- PAGE: RAIN GAUGE -->
         <main class="dashboard-grid page-content" id="page-rain-gauge" data-min-role="tamu">
           <section class="data-panel ph-panel">
-            <div class="panel-heading"><span>HUJAN SAAT INI</span><i id="rainLiveP">--</i></div>
-            <div class="reading">
-              <svg class="reading-icon" viewBox="0 0 24 24" fill="none" stroke="#0b5cad" stroke-width="1.6" aria-hidden="true"><path d="M7 15a5 5 0 0 1-.5-10A6 6 0 0 1 18 6a4 4 0 0 1-1 8" stroke-linecap="round"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke-linecap="round"/></svg>
-              <div><strong id="rainNowP">-</strong><span>mm/jam</span></div>
-            </div>
-            <div class="panel-footer">
-              <span>KATEGORI:</span><b id="rainCatP">-</b
-              ><span class="signal">&#9679; &#9679; &#9679;</span>
-            </div>
-          </section>
-          <section class="data-panel voltage-panel">
             <div class="panel-heading"><span>HUJAN HARI INI</span><i>AKUMULASI</i></div>
             <div class="reading">
               <svg class="reading-icon" viewBox="0 0 24 24" fill="none" stroke="#0b5cad" stroke-width="1.6" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" stroke-linejoin="round"/></svg>
@@ -669,9 +669,20 @@
               ><span class="signal amber">&#9679; &#9679; &#9679;</span>
             </div>
           </section>
+          <section class="data-panel voltage-panel">
+            <div class="panel-heading"><span>HUJAN SAAT INI</span><i id="rainLiveP">--</i></div>
+            <div class="reading">
+              <svg class="reading-icon" viewBox="0 0 24 24" fill="none" stroke="#0b5cad" stroke-width="1.6" aria-hidden="true"><path d="M7 15a5 5 0 0 1-.5-10A6 6 0 0 1 18 6a4 4 0 0 1-1 8" stroke-linecap="round"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke-linecap="round"/></svg>
+              <div><strong id="rainNowP">-</strong><span>mm/jam</span></div>
+            </div>
+            <div class="panel-footer">
+              <span>KATEGORI:</span><b id="rainCatP">-</b
+              ><span class="signal">&#9679; &#9679; &#9679;</span>
+            </div>
+          </section>
           <section class="data-panel telemetry-panel">
             <div class="panel-heading">
-              <span>RIWAYAT HUJAN</span><small id="rainRangeP">120 PEMBACAAN TERAKHIR</small>
+              <span>RIWAYAT HUJAN</span><span class="pilih-rentang"></span>
             </div>
             <div class="chart-wrap">
               <canvas id="rainChart" aria-label="Grafik riwayat intensitas hujan"></canvas>
@@ -1193,8 +1204,8 @@
             </div>
             <div class="valve-metrics">
               <div>
-                <span>LEVEL CHAMBER:</span
-                ><b id="chamberLevelText">100% (Penuh)</b>
+                <span>CHAMBER:</span
+                ><b id="chamberLevelText">--</b>
               </div>
               <div>
                 <span>LAJU ALIRAN:</span><b id="flowRateText">0 L/min (Mati)</b>
@@ -1261,6 +1272,10 @@
               </div>
               <div class="calibration-rows">
                 <div>
+                  <span>Mulai jam (WITA)</span
+                  ><span class="sched-dur"><input type="time" id="schedMulai" /></span>
+                </div>
+                <div>
                   <span>Siklus tiap</span
                   ><span class="sched-dur"
                     ><input type="number" id="schedIntervalM" min="0" max="1440" step="1" style="width: 70px; text-align: right" /> mnt
@@ -1317,10 +1332,26 @@
                 pH &amp; TSS disampel tiap "jeda antar sampel" selama "lama baca",
                 disaring trimmed mean (persen data ekstrem yang dibuang bisa diatur) →
                 hasil olahan dikirim. Valve tetap tertutup, sampel tetap di chamber
-                sampai siklus berikutnya. Jeda antar siklus dihitung sejak data
-                dikirim. Berlaku saat alat di mode otomatis.
+                sampai siklus berikutnya. Kalau "Mulai jam" diisi, siklus jatuh tepat di
+                jam itu dan kelipatannya (mis. mulai 06:00 tiap 60 menit = 07:00, 08:00,
+                …), dan menekan OTOMATIS menunggu jadwal berikutnya. Kalau dikosongkan,
+                jeda dihitung sejak data dikirim. Berlaku saat alat di mode otomatis.
               </div>
               <div class="warning" id="schedLog">&gt; MEMUAT JADWAL...</div>
+            </section>
+            <section class="data-panel calibration-panel" id="pump-log-panel">
+              <div class="panel-heading">
+                <span>RIWAYAT POMPA</span><span class="pilih-rentang"></span>
+              </div>
+              <div class="pl-wadah">
+                <table class="pl-tabel">
+                  <thead><tr><th>Mulai (WITA)</th><th>Lama</th><th>Mode</th><th>Float</th><th>Keterangan</th></tr></thead>
+                  <tbody id="pumpLogBody"><tr><td colspan="5" class="pl-kosong">Memuat…</td></tr></tbody>
+                </table>
+              </div>
+              <div style="margin-top: 8px; font-size: 11px; opacity: 0.8">
+                Float = kondisi float switch saat pompa mati: 1 = air sampai penuh, 0 = tidak.
+              </div>
             </section>
             <aside class="right-stack" style="display: none" hidden>
             <section class="data-panel stats-panel" id="session-stats-ctrl">
@@ -1433,6 +1464,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261208c"></script>
+    <script type="module" src="js/main.js?v=20261208d"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 // Control Valve & Pompa — kirim perintah manual ke Supabase (dibaca ESP32 dari device_commands, type=control)
-import { supabase, DEVICE_ID } from "./core.js";
-import { alatSegar } from "./alat-status.js?v=20261204c";
+import { supabase, DEVICE_ID } from "./core.js?v=20261208d";
+import { alatSegar } from "./alat-status.js?v=20261208d";
 
 export function initControl() {
   const TOGGLE_ON = "gambarpixel/controls/toggle_switch_on_green.png";
@@ -69,29 +69,23 @@ export function initControl() {
 
   function renderLevel() {
     level = Math.max(0, Math.min(100, level));
+    // Tinggi gambar tangki hanya animasi; teksnya mengikuti float switch yang asli.
+    if (floatHighTerakhir === false) level = Math.min(level, LEVEL_MAKS_TANPA_FLOAT);
     byId("tankFill").style.height = level + "%";
-    byId("tankLevelLabel").textContent = Math.round(level) + "%";
-    byId("tankLevelLabel").style.bottom = Math.min(level, 86) + "%";
+    byId("tankLevelLabel").textContent = "";
 
-    const caption = pumpOn
-      ? "Mengisi"
-      : valveOpen
-        ? "Mengosong"
-        : level >= 100
-          ? "Penuh"
-          : "Diam";
-    byId("tankCaption").textContent = caption;
-
-    const desc =
-      level <= 0
-        ? "Kosong"
-        : level <= 15
-          ? "Rendah"
-          : level >= 100
-            ? "Penuh"
-            : "Normal";
-    byId("chamberLevelText").textContent =
-      `${Math.round(level)}% (${desc})`;
+    const kondisi =
+      floatHighTerakhir === true
+        ? "Penuh"
+        : pumpOn
+          ? "Mengisi"
+          : valveOpen
+            ? "Mengosongkan"
+            : floatHighTerakhir === false
+              ? "Belum penuh"
+              : "--";
+    byId("tankCaption").textContent = kondisi;
+    byId("chamberLevelText").textContent = kondisi;
 
     const parts = [];
     if (pumpOn) parts.push("Isi 0,4 L/min (400 mL/mnt)");

@@ -34,6 +34,8 @@ function heroOf(id, other) {
 function swap(id) {
   navLinks.forEach((l) => l.classList.toggle("active", l.dataset.target === id));
   pages.forEach((p) => p.classList.toggle("active", p.id === id));
+  // Kanvas grafik baru punya ukuran sekarang (swap bisa tertunda oleh transisi).
+  window.dispatchEvent(new Event("hs:halaman"));
 }
 
 // Fokus ke judul halaman baru agar pembaca layar mengumumkan konteksnya.

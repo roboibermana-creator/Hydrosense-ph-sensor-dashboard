@@ -1,8 +1,9 @@
 // Halaman Rain Gauge: intensitas & akumulasi hujan, ringkasan, dan grafik riwayat.
 // Data: kolom rain_* di tabel 'Hydrosense table' (baris yang rain_mm_per_hour-nya terisi).
-import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js";
-import { drawSeries } from "./chart.js";
-import { rainKategori } from "./rain.js";
+import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261208d";
+import { drawSeries } from "./chart.js?v=20261208d";
+import { rainKategori } from "./rain.js?v=20261208d";
+import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261208d";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit
@@ -18,8 +19,8 @@ function paintChart() {
   if (!canvas || !canvas.offsetParent) return; // halaman sedang disembunyikan
   drawSeries(
     canvas,
-    rows.map((r) => ({ t: r.t, v: r.mmHour })),
-    { decimals: 1, unit: " mm/jam" },
+    rows.map((r) => ({ t: r.t, v: r.today ?? 0 })),
+    { decimals: 1, unit: " mm" },
   );
 }
 
@@ -51,13 +52,21 @@ function render() {
 }
 
 async function load() {
-  const { data, error } = await supabase
-    .from("Hydrosense table")
-    .select("timestamp, rain_mm_per_hour, rain_mm_today")
-    .not("rain_mm_per_hour", "is", null)
-    .order("timestamp", { ascending: false })
-    .limit(LIMIT);
-  if (error) {
+  const buat = () =>
+    supabase
+      .from("Hydrosense table")
+      .select("timestamp, rain_mm_per_hour, rain_mm_today")
+      .not("rain_mm_per_hour", "is", null);
+  const batas = batasRentang();
+  let data;
+  try {
+    if (batas) data = ringkas(await ambilSemua(buat, "timestamp", batas));
+    else {
+      const hasil = await buat().order("timestamp", { ascending: false }).limit(LIMIT);
+      if (hasil.error) throw hasil.error;
+      data = hasil.data.reverse();
+    }
+  } catch (error) {
     console.error("Gagal baca data hujan:", error.message);
     return;
   }
@@ -67,8 +76,7 @@ async function load() {
       mmHour: numeric(r.rain_mm_per_hour),
       today: numeric(r.rain_mm_today),
     }))
-    .filter((r) => r.t !== null && r.mmHour !== null)
-    .reverse();
+    .filter((r) => r.t !== null && r.mmHour !== null);
   render();
 }
 
@@ -76,9 +84,8 @@ export function initRainPage() {
   if (!el("page-rain-gauge")) return;
   load();
   setInterval(load, 30000);
+  onRentangBerubah(load);
   // Canvas hanya punya ukuran saat halamannya tampil: gambar ulang setelah pindah halaman / resize.
-  document
-    .querySelectorAll(".nav-link")
-    .forEach((l) => l.addEventListener("click", () => requestAnimationFrame(paintChart)));
+  window.addEventListener("hs:halaman", paintChart);
   window.addEventListener("resize", paintChart);
 }

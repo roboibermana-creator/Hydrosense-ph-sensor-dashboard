@@ -1,6 +1,10 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, numeric, parseTimestamp, formatTime, state } from "./core.js";
-import { registerHover, smoothPath } from "./chart.js?v=20261108a";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208d";
+import { registerHover, smoothPath } from "./chart.js?v=20261208d";
+import {
+  batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
+  ambilSemua, ringkas, fmtTanggalJam,
+} from "./range.js?v=20261208d";
 
 // Rentang sumbu Y TETAP per metrik supaya kurva tidak "bergerigi" karena skala otomatis
 // memperbesar fluktuasi kecil. Hanya melebar bila data benar-benar keluar dari rentang.
@@ -12,6 +16,10 @@ const SUMBU_TETAP = {
   wl: { lo: 0, hi: 100, bagi: 4 },
   temp: { lo: 0, hi: 50, bagi: 5 }, // hanya dipakai tab "Semua"
 };
+// Radar hanya syarat siklus: yang ditampilkan tinggi air (cm) = tinggi kolam - jarak radar.
+// Alat mengirim persen terhadap tinggi kolam (devices.max_air_cm), jadi cm = persen x tinggi.
+const kolam = { max: 500, min: 20 };
+
 const SUMBU_PER_KANVAS = { "#teleChart": "ph", "#tssChart": "tss", "#wlChart": "wl" };
 
 async function getLatestSensorData() {
@@ -28,90 +36,82 @@ async function getLatestSensorData() {
   return data;
 }
 
-async function getSensorHistory() {
-  // 120 pembacaan TERAKHIR, tanpa melihat jam (tetap tampil walau alat
-  // sedang offline). Sebelumnya order ascending + limit(50) mengambil 50
-  // baris paling LAMA di tabel, jadi rata-rata dan grafik tidak pernah
-  // ikut data terbaru. Diambil descending lalu dibalik ke urutan waktu.
-  const { data, error } = await supabase
-    .from("Hydrosense table")
-    .select("id, timestamp, ph, tss, water_temperature, water_level")
-    .not("tss", "is", null)
-    .order("timestamp", { ascending: false })
-    .limit(120);
-  if (error) throw new Error(`Supabase history error: ${error.message}`);
-  return (data || []).reverse();
-}
+const TABEL = "Hydrosense table";
 
-// Level air dikirim ESP32 terpisah tiap 5 detik ke tabel sendiri, supaya
-// tetap real-time walau sensor pH/TSS mati. 60 baris terbaru = ~5 menit.
-async function getLevelHistory() {
-  const { data, error } = await supabase
-    .from("Hydrosense table")
-    .select("timestamp, water_level, distance_cm")
-    .not("distance_cm", "is", null) // baris level-only
-    .order("timestamp", { ascending: false })
-    .limit(60);
-  if (error) throw new Error(`Supabase level error: ${error.message}`);
-  return (data || []).reverse().map((row) => ({
-    timestamp: row.timestamp,
-    wl: numeric(row.water_level),
-    dist: numeric(row.distance_cm),
-  }));
-}
-
-// Riwayat curah hujan (baris rain_* di tabel yang sama) untuk tab "Hujan".
-async function getRainHistory() {
-  const { data, error } = await supabase
-    .from("Hydrosense table")
-    .select("timestamp, rain_mm_per_hour")
-    .not("rain_mm_per_hour", "is", null)
-    .order("timestamp", { ascending: false })
-    .limit(120);
-  if (error) throw new Error(`Supabase rain error: ${error.message}`);
-  return (data || []).reverse().map((row) => ({
-    timestamp: row.timestamp,
-    rain: numeric(row.rain_mm_per_hour),
-  }));
-}
-
-// Timpa kartu level (+ jarak) dengan data tabel level, dengan status
-// online sendiri -- tidak ikut "-" saat pH/TSS tidak ada data baru.
-function updateLevel(levelEntries) {
-  const latest = levelEntries[levelEntries.length - 1];
-  const latestMs = parseTimestamp(latest?.timestamp);
-  const fresh = latestMs !== null && Date.now() - latestMs < 90000;
-  const wl = fresh ? latest.wl : null;
-  const dist = fresh ? latest.dist : null;
-
-  if (wl !== null) {
-    document.querySelector("#wlNow").textContent = wl.toFixed(0);
-    document.querySelector("#wlNowSummary").textContent = wl.toFixed(0);
-    document.querySelector("#wlStatus").textContent =
-      wl < 20 ? "LOW" : wl > 90 ? "HIGH" : "SAFE";
-    document.querySelector("#wlStatusSummaryText").innerHTML =
-      'LIVE <span class="signal" style="margin-left:5px;">&#9679;</span>';
-  } else {
-    document.querySelector("#wlNow").textContent = "-";
-    document.querySelector("#wlNowSummary").textContent = "-";
-    document.querySelector("#wlStatus").textContent = "-";
-    document.querySelector("#wlStatusSummaryText").innerHTML = "-";
+// Riwayat rentang waktu diambil ulang paling sering tiap 60 detik (bisa ribuan baris).
+const simpanan = new Map();
+async function riwayat(nama, kolom, penanda) {
+  const buat = () => supabase.from(TABEL).select(kolom).not(penanda, "is", null);
+  const batas = batasRentang();
+  if (!batas) {
+    // Terbaru: 120 pembacaan TERAKHIR tanpa melihat jam (tetap tampil walau alat offline).
+    const { data, error } = await buat().order("timestamp", { ascending: false }).limit(120);
+    if (error) throw new Error(`Supabase ${nama} error: ${error.message}`);
+    return (data || []).reverse();
   }
-  const distTxt = dist !== null ? dist.toFixed(1) : "-";
-  document.querySelector("#distNow").textContent = distTxt;
-  document.querySelector("#distNowSummary").textContent = distTxt;
+  const kunci = kunciRentang();
+  const lama = simpanan.get(nama);
+  if (lama && lama.kunci === kunci && Date.now() - lama.waktu < 60000) return lama.baris;
+  const baris = ringkas(await ambilSemua(buat, "timestamp", batas));
+  simpanan.set(nama, { kunci, waktu: Date.now(), baris });
+  return baris;
+}
 
-  paintChart(levelEntries, "#wlChart");
+const keCm = (persen) => {
+  const p = numeric(persen);
+  return p === null ? null : (p / 100) * kolam.max;
+};
 
-  const vals = levelEntries
-    .map((e) => e.wl)
-    .filter((v) => v !== null);
+const getSensorHistory = () =>
+  riwayat("sensor", "timestamp, ph, tss, water_temperature, water_level", "tss");
+
+// Tinggi air dari semua baris yang membawa level (baris sensor maupun baris level-only).
+async function getLevelHistory() {
+  const baris = await riwayat("level", "timestamp, water_level", "water_level");
+  return baris.map((r) => ({ timestamp: r.timestamp, wl: keCm(r.water_level) }));
+}
+
+// Akumulasi hujan hari ini (mm) untuk tab "Hujan".
+async function getRainHistory() {
+  const baris = await riwayat("hujan", "timestamp, rain_mm_today", "rain_mm_today");
+  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_today) }));
+}
+
+async function muatBatasKolam() {
+  const { data, error } = await supabase
+    .from("devices")
+    .select("min_air_cm, max_air_cm")
+    .eq("project", "hydrosense")
+    .eq("name", DEVICE_ID)
+    .maybeSingle();
+  if (!error && data) {
+    kolam.max = numeric(data.max_air_cm) ?? 500;
+    kolam.min = numeric(data.min_air_cm) ?? 20;
+  }
+  SUMBU_TETAP.wl.hi = kolam.max;
+  HMI_LIMIT.wl.min = kolam.min;
+}
+
+function updateLevel(levelEntries) {
+  const wl = levelEntries.at(-1)?.wl ?? null;
+  const teks = wl === null ? "-" : wl.toFixed(0);
+  document.querySelector("#wlNow").textContent = teks;
+  document.querySelector("#wlNowSummary").textContent = teks;
+  document.querySelector("#wlStatus").textContent =
+    wl === null ? "-" : wl < kolam.min ? "KERING" : "CUKUP";
+  document.querySelector("#wlStatusSummaryText").textContent =
+    wl === null ? "-" : "Terakhir " + formatTime(levelEntries.at(-1).timestamp).slice(0, 5);
+  document.querySelector("#wlMinText").textContent = kolam.min.toFixed(0);
+  document.querySelector("#wlMaxText").textContent = kolam.max.toFixed(0);
+  document.querySelector("#wlMinMark").style.left = Math.min(100, (kolam.min / kolam.max) * 100) + "%";
+
+  const vals = levelEntries.map((e) => e.wl).filter((v) => v !== null);
   const avg = vals.length
-    ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(0) + "%"
-    : "0%";
-  document.querySelector("#avgWl").textContent = avg;
-  document.querySelector("#avgWlSummary").textContent = avg;
-  document.querySelector("#avgWlCtrl").textContent = avg;
+    ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(0) + " cm"
+    : "--";
+  ["#avgWl", "#avgWlSummary", "#avgWlCtrl"].forEach(
+    (s) => (document.querySelector(s).textContent = avg),
+  );
 }
 
 function normalizeSensorRow(row) {
@@ -146,7 +146,7 @@ function repaintPageCharts() {
   const { entries, levelEntries } = lastChartData;
   paintChart(entries, "#teleChart");
   paintChart(entries, "#tssChart");
-  paintChart(levelEntries.length ? levelEntries : entries, "#wlChart");
+  paintChart(levelEntries, "#wlChart");
 }
 
 function paintChart(entries, canvasId) {
@@ -245,7 +245,7 @@ function paintChart(entries, canvasId) {
   // Tooltip nilai saat kursor di atas grafik (sama seperti grafik Dashboard Utama).
   registerHover(canvas, hoverPts, {
     decimals: desimal,
-    unit: canvasId === "#tssChart" ? " mg/L" : canvasId === "#wlChart" ? " %" : "",
+    unit: canvasId === "#tssChart" ? " mg/L" : canvasId === "#wlChart" ? " cm" : "",
   });
 
   // Titik data terakhir ditandai supaya nilai terkini mudah dilihat
@@ -281,11 +281,6 @@ function updateLatest(latest, isConnected) {
       "#tssNowSummary",
       "#tssStatusSummary",
       "#ntuNow",
-      "#wlNow",
-      "#wlStatus",
-      "#wlNowSummary",
-      "#wlStatusSummary",
-      "#distNow",
     ];
     els.forEach((selector) => {
       const el = document.querySelector(selector);
@@ -293,10 +288,8 @@ function updateLatest(latest, isConnected) {
     });
     document.querySelector("#phStatusSummaryText").innerHTML = "-";
     document.querySelector("#tssStatusSummaryText").innerHTML = "-";
-    document.querySelector("#wlStatusSummaryText").innerHTML = "-";
     document.querySelector("#voltNowSummary").textContent = "-";
     document.querySelector("#tempNowSummary").textContent = "-";
-    document.querySelector("#distNowSummary").textContent = "-";
 
     document.querySelector("#lastUpdate").textContent = formatTime(
       latest?.timestamp,
@@ -310,7 +303,6 @@ function updateLatest(latest, isConnected) {
   const ph = numeric(latest?.ph);
   const temp = numeric(latest?.temp);
   const tss = numeric(latest?.tss);
-  const wl = numeric(latest?.wl);
 
   // pH Sensor
   if (ph !== null) {
@@ -354,22 +346,6 @@ function updateLatest(latest, isConnected) {
     document.querySelector("#tssStatusSummaryText").innerHTML = "-";
   }
 
-  // Water Level Sensor
-  if (wl !== null) {
-    document.querySelector("#wlNow").textContent = wl.toFixed(0);
-    document.querySelector("#wlNowSummary").textContent = wl.toFixed(0);
-    const wlSt = wl < 20 ? "LOW" : wl > 90 ? "HIGH" : "SAFE";
-    document.querySelector("#wlStatus").textContent = wlSt;
-    document.querySelector("#wlStatusSummaryText").innerHTML =
-      'LIVE <span class="signal" style="margin-left:5px;">&#9679;</span>';
-  } else {
-    document.querySelector("#wlNow").textContent = "-";
-    document.querySelector("#wlNowSummary").textContent = "-";
-    document.querySelector("#wlStatus").textContent = "-";
-    document.querySelector("#wlStatusSummaryText").innerHTML = "-";
-  }
-
-  // Jarak belum tersedia di database
   const mv = numeric(latest?.voltage);
   document.querySelector("#voltNow").textContent =
     mv !== null ? mv.toFixed(1) : "-";
@@ -378,8 +354,6 @@ function updateLatest(latest, isConnected) {
   const ntu = numeric(latest?.ntu);
   document.querySelector("#ntuNow").textContent =
     ntu !== null ? ntu.toFixed(1) : "-";
-  document.querySelector("#distNow").textContent = "-";
-  document.querySelector("#distNowSummary").textContent = "-";
 
   document.querySelector("#lastUpdate").textContent = formatTime(
     latest?.timestamp,
@@ -391,6 +365,7 @@ function updateLatest(latest, isConnected) {
 
 async function refreshDashboard() {
   try {
+    await muatBatasKolam();
     const [latestRow, historyRows, levelEntries, rainEntries] = await Promise.all([
       getLatestSensorData(),
       getSensorHistory(),
@@ -408,6 +383,7 @@ async function refreshDashboard() {
     state.latestSensorSnapshot = latest;
     const entries = historyRows
       .map(normalizeSensorRow)
+      .map((entry) => ({ ...entry, wl: keCm(entry.wl) }))
       .filter((entry) => entry.timestamp)
       .sort(
         (a, b) =>
@@ -425,7 +401,8 @@ async function refreshDashboard() {
     lastChartData = { entries, levelEntries };
     paintChart(entries, "#teleChart");
     paintChart(entries, "#tssChart");
-    paintChart(entries, "#wlChart");
+    paintChart(levelEntries, "#wlChart");
+    document.querySelector("#sesiPill").textContent = labelRentang().toUpperCase();
 
     document.querySelector("#readingCount").textContent = String(
       entries.length,
@@ -482,24 +459,7 @@ async function refreshDashboard() {
     document.querySelector("#avgTssCtrl").textContent =
       document.querySelector("#avgTssSummary").textContent;
 
-    const wlEntries = entries.filter((e) => numeric(e.wl) !== null);
-    document.querySelector("#avgWl").textContent = wlEntries.length
-      ? (
-          wlEntries.reduce(
-            (total, entry) => total + Number(entry.wl),
-            0,
-          ) / wlEntries.length
-        ).toFixed(0) + "%"
-      : "0%";
-    document.querySelector("#avgWlSummary").textContent =
-      document.querySelector("#avgWl").textContent;
-    document.querySelector("#avgWlCtrl").textContent =
-      document.querySelector("#avgWl").textContent;
-
-    // Baris level-only hanya dikirim di mode otomatis. Pakai itu hanya bila lebih
-    // baru dari pembacaan sensor; di mode manual level ikut di baris pH/TSS.
-    const levelMs = parseTimestamp(levelEntries.at(-1)?.timestamp);
-    if (levelMs !== null && !(levelMs < latestMs)) updateLevel(levelEntries);
+    updateLevel(levelEntries);
 
     updateDashboardHmi(latest, entries, levelEntries, isConnected);
 
@@ -532,9 +492,8 @@ updateClock();
 const HMI_LIMIT = {
   ph: { min: 6, max: 9, label: "pH terukur", unit: "", dec: 2 },
   tss: { max: 200, label: "TSS (mg/L)", unit: " mg/L", dec: 1 },
-  wl: { min: 20, max: 90, label: "Level (%)", unit: " %", dec: 0 },
-  // Tidak ada baku mutu hujan; garis batas = awal kategori "lebat" BMKG (10 mm/jam).
-  rain: { max: 10, label: "Curah hujan (mm/jam)", unit: " mm/jam", dec: 1 },
+  wl: { min: 20, label: "Tinggi air (cm)", unit: " cm", dec: 0 },
+  rain: { label: "Akumulasi hujan hari ini (mm)", unit: " mm", dec: 1 },
   all: { label: "Semua parameter", unit: "", dec: 1 },
 };
 const hmiState = { metric: "ph", entries: [], levelEntries: [], rainEntries: [], pts: [], hidden: new Set() };
@@ -545,7 +504,7 @@ const hmiState = { metric: "ph", entries: [], levelEntries: [], rainEntries: [],
 const ALL_SERIES = [
   { k: "ph", name: "pH", color: "#0b5cad", dec: 2, unit: "" },
   { k: "tss", name: "TSS", color: "#e65100", dec: 0, unit: " mg/L" },
-  { k: "wl", name: "Level", color: "#00897b", dec: 0, unit: " %" },
+  { k: "wl", name: "Tinggi air", color: "#00897b", dec: 0, unit: " cm" },
   { k: "temp", name: "Suhu", color: "#8d6e63", dec: 1, unit: " \u00B0C" },
 ];
 
@@ -573,9 +532,7 @@ function hmiStatusTss(v) {
 }
 function hmiStatusWl(v) {
   if (v === null) return ["offline", "NO DATA"];
-  if (v >= HMI_LIMIT.wl.max) return ["alarm", "HIGH"];
-  if (v <= HMI_LIMIT.wl.min) return ["warn", "LOW"];
-  return ["ok", "AMAN"];
+  return v < kolam.min ? ["alarm", "KERING"] : ["ok", "CUKUP"];
 }
 
 function hmiNum(sel) {
@@ -615,7 +572,7 @@ function updateDashboardHmi(latest, entries, levelEntries, isConnected) {
       tss === null ? "batas 200 mg/L" : `${pct.toFixed(0)}% dari batas 200 mg/L`;
   }
   const wlFill = document.getElementById("wlFill");
-  if (wlFill) wlFill.style.width = (wl === null ? 0 : Math.min(100, wl)) + "%";
+  if (wlFill) wlFill.style.width = (wl === null ? 0 : Math.min(100, (wl / kolam.max) * 100)) + "%";
 
   const lastMs = parseTimestamp(latest?.timestamp);
   document.getElementById("dashLastUpdate").textContent =
@@ -636,8 +593,8 @@ function hmiRenderAlarms(s) {
   else if (s.phSt === "warn") items.push(["warn", `pH mendekati batas (${s.ph.toFixed(2)})`, "Batas 6.0 – 9.0"]);
   if (s.tssSt === "alarm") items.push(["alarm", `TSS melebihi baku mutu (${s.tss.toFixed(0)} mg/L)`, "Batas 200 mg/L"]);
   else if (s.tssSt === "warn") items.push(["warn", `TSS mendekati batas (${s.tss.toFixed(0)} mg/L)`, "≥ 80% dari 200 mg/L"]);
-  if (s.wlSt === "alarm") items.push(["alarm", `Level tangki tinggi (${s.wl.toFixed(0)}%)`, "Setpoint HIGH 90%"]);
-  else if (s.wlSt === "warn") items.push(["warn", `Level tangki rendah (${s.wl.toFixed(0)}%)`, "Setpoint LOW 20%"]);
+  if (s.wlSt === "alarm")
+    items.push(["warn", `Air kolam di bawah batas minimal (${s.wl.toFixed(0)} cm)`, `Batas ${kolam.min.toFixed(0)} cm`]);
 
   const active = items.filter((i) => i[0] !== "info").length;
   const badge = document.getElementById("alarmCount");
@@ -695,6 +652,9 @@ function hmiMovingAvg(vals, w) {
   });
 }
 
+// Rentang panjang (> 20 jam) butuh tanggal di sumbu waktu.
+const labelWaktu = (t, lebar) => (lebar > 20 * 3600e3 ? fmtTanggalJam(t) : formatTime(t).slice(0, 5));
+
 // Grafik tren dengan batas baku mutu, rentang aman, dan tooltip hover.
 function hmiPaintChart() {
   const canvas = document.getElementById("dashChart");
@@ -707,7 +667,7 @@ function hmiPaintChart() {
   let pts = src
     .map((e) => ({ t: parseTimestamp(e.timestamp), v: e[m] }))
     .filter((p) => p.t !== null && p.v !== null && p.v !== undefined);
-  pts = hmiRangkaianTerbaru(pts);
+  if (!batasRentang()) pts = hmiRangkaianTerbaru(pts);
 
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
@@ -758,14 +718,14 @@ function hmiPaintChart() {
   for (let i = 0; i <= 4; i++) {
     const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-    ctx.fillText(formatTime(t).slice(0, 5), x, H - 8);
+    ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
   }
 
   // rentang aman + garis batas
   const yMax = lim.max !== undefined ? Y(lim.max) : T;
   const yMin = lim.min !== undefined ? Y(lim.min) : Y(lo);
   ctx.fillStyle = "rgba(30,125,50,0.06)";
-  ctx.fillRect(L, yMax, W - L - R, yMin - yMax);
+  if (lim.min !== undefined || lim.max !== undefined) ctx.fillRect(L, yMax, W - L - R, yMin - yMax);
   ctx.setLineDash([6, 4]); ctx.strokeStyle = "#c62828"; ctx.lineWidth = 1.5;
   ctx.fillStyle = "#c62828"; ctx.textAlign = "right"; ctx.font = "10px 'Segoe UI', Roboto, sans-serif";
   [["max", "Batas atas"], ["min", "Batas bawah"]].forEach(([k, name]) => {
@@ -809,14 +769,14 @@ function hmiRenderAllLegend(last) {
       const off = hmiState.hidden.has(s.k);
       return `<button type="button" class="lg-all${off ? " off" : ""}" data-k="${s.k}" style="border:0;background:none;cursor:pointer;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;opacity:${off ? 0.4 : 1}"><i style="display:inline-block;width:18px;height:3px;background:${s.color}"></i>${s.name} <b>${v === null || v === undefined ? "-" : v.toFixed(s.dec) + s.unit}</b></button>`;
     }).join("") +
-    '<span class="hint">Skala tetap: pH 0-10, TSS 0-5000, Level 0-100, Suhu 0-50; klik nama untuk sembunyikan</span>';
+    '<span class="hint">Skala tetap: pH 0-10, TSS 0-5000, Tinggi air 0 - tinggi kolam, Suhu 0-50; klik nama untuk sembunyikan</span>';
 }
 
 function hmiPaintAll(canvas) {
   let rows = hmiState.entries
     .map((e) => ({ t: parseTimestamp(e.timestamp), vals: e }))
     .filter((r) => r.t !== null);
-  rows = hmiRangkaianTerbaru(rows);
+  if (!batasRentang()) rows = hmiRangkaianTerbaru(rows);
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.floor(rect.width * ratio));
@@ -850,7 +810,7 @@ function hmiPaintAll(canvas) {
   for (let i = 0; i <= 4; i++) {
     const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-    ctx.fillText(formatTime(t).slice(0, 5), x, H - 8);
+    ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
   }
 
   rows.forEach((r) => (r.x = X(r.t)));
@@ -919,11 +879,11 @@ function hmiInitDashboard() {
       tip.innerHTML =
         ALL_SERIES.filter((s) => !hmiState.hidden.has(s.k) && best.all[s.k] != null)
           .map((s) => `<b><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${s.color};margin-right:6px;border:1px solid #fff"></i>${s.name} ${best.all[s.k].toFixed(s.dec)}${s.unit}</b>`)
-          .join("") + `<span>${formatTime(best.t) + " WITA"}</span>`;
+          .join("") + `<span>${fmtTanggalJam(best.t) + " WITA"}</span>`;
       tip.style.left = Math.min(best.x + 12, r.width - 170) + "px";
       tip.style.top = Math.max(e.clientY - r.top - 60, 4) + "px";
     } else {
-      tip.innerHTML = `<b>${best.v.toFixed(lim.dec)}${lim.unit}</b><span>${formatTime(best.t) + " WITA"}</span>`;
+      tip.innerHTML = `<b>${best.v.toFixed(lim.dec)}${lim.unit}</b><span>${fmtTanggalJam(best.t) + " WITA"}</span>`;
       tip.style.left = Math.min(best.x + 12, r.width - 150) + "px";
       tip.style.top = Math.max(best.y - 44, 4) + "px";
     }
@@ -944,15 +904,13 @@ function hmiInitDashboard() {
     }),
   );
   // Grafik digambar ulang saat halaman dashboard dibuka lagi / jendela diubah
-  document.querySelectorAll(".nav-link").forEach((l) =>
-    l.addEventListener("click", () => requestAnimationFrame(hmiPaintChart)),
-  );
+  window.addEventListener("hs:halaman", hmiPaintChart);
   window.addEventListener("resize", hmiPaintChart);
-  document.querySelectorAll(".nav-link").forEach((l) =>
-    l.addEventListener("click", () => requestAnimationFrame(repaintPageCharts)),
-  );
+  window.addEventListener("hs:halaman", repaintPageCharts);
   window.addEventListener("resize", repaintPageCharts);
 }
+pasangPemilih();
+onRentangBerubah(refreshDashboard);
 hmiInitDashboard();
 refreshDashboard();
 setInterval(updateClock, 1000);

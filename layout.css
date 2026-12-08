@@ -236,7 +236,8 @@ html[data-nav-dir="back"]::view-transition-new(page) {
 
 /* Panel turbidity disembunyikan: kartu TSS mengisi seluruh barisnya. */
 @media (min-width: 691px) {
-  #page-tss-sensor > .ph-panel {
+  #page-tss-sensor > .ph-panel,
+  #page-water-level > .ph-panel {
     grid-column: 1 / 3;
   }
 }

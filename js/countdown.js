@@ -2,8 +2,8 @@
 // Alat mengirim mode/fase/next_cycle_s + heartbeat_at tiap 5 detik. Sisa
 // detik dihitung turun di browser antar poll; denyut >20 dtk = alat offline.
 // (state.hb dipakai juga oleh calibration-tss.js)
-import { supabase, DEVICE_ID, el, state } from "./core.js";
-import { alatSegar } from "./alat-status.js?v=20261204c";
+import { supabase, DEVICE_ID, el, state, formatTime } from "./core.js?v=20261208d";
+import { alatSegar } from "./alat-status.js?v=20261208d";
 
 export function initCountdown() {
   const fmtHitung = (s) =>
@@ -26,7 +26,8 @@ export function initCountdown() {
       c.textContent = state.hb.fase + " (hitung mundur mulai setelah data dikirim)";
     } else {
       const s = Math.max(0, state.hb.sisa - Math.floor((Date.now() - state.hb.diterimaMs) / 1000));
-      c.textContent = s === 0 ? "segera mulai" : fmtHitung(s);
+      const jam = formatTime(Date.now() + s * 1000).slice(0, 5);
+      c.textContent = s === 0 ? "segera mulai" : `${fmtHitung(s)} (jam ${jam})`;
     }
   }
   async function pollDenyut() {

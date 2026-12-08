@@ -962,3 +962,32 @@
 .hmi-kolam[data-st="ok"] .kolam-teks { color: #2e7d32; }
 .hmi-kolam[data-st="alarm"] { border-left-color: #c62828; background: #fdecea; }
 .hmi-kolam[data-st="alarm"] .kolam-teks { color: #c62828; }
+
+.hmi-kolam[hidden] { display: none; }
+.hmi-kolam[data-st="pompa"] { border-left-color: #0b5cad; background: #e8f1fb; }
+.hmi-kolam[data-st="pompa"] .kolam-teks { color: #0b5cad; }
+
+.rentang-dialog { border: 1px solid #c9d2de; border-radius: 10px; padding: 16px; width: min(900px, 94vw); }
+.rentang-dialog::backdrop { background: rgba(20, 30, 40, 0.35); }
+.rentang-isi { display: flex; flex-wrap: wrap; gap: 18px; }
+.rentang-custom { display: flex; flex-direction: column; gap: 8px; width: 210px; }
+.rentang-custom label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.rentang-custom input { font: inherit; padding: 5px 6px; }
+.rentang-custom .r-galat { margin: 0; font-size: 12px; color: #c62828; }
+.rentang-cepat { flex: 1; min-width: 260px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 4px 10px; align-content: start; }
+.rentang-cepat > div { display: flex; flex-direction: column; align-items: flex-start; }
+.rentang-cepat button { border: 0; background: none; padding: 5px 8px; border-radius: 4px; color: #0b5cad; cursor: pointer; font-size: 13px; text-align: left; }
+.rentang-cepat button:hover { background: #e8f1fb; }
+.rentang-cepat button.on { background: #6d7f8f; color: #fff; }
+
+.pl-wadah { max-height: 340px; overflow: auto; }
+.pl-tabel { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pl-tabel th, .pl-tabel td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e8ec; }
+.pl-tabel th { position: sticky; top: 0; background: #fff; }
+.pl-kosong { opacity: 0.7; }
+
+.lokasi-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lokasi-edit input { flex: 1; min-width: 160px; font: inherit; padding: 6px 8px; }
+.lokasi-edit small { width: 100%; }
+
+#page-control-valve > #pump-log-panel { grid-column: 1 / -1; }

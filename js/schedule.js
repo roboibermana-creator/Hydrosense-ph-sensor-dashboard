@@ -1,5 +1,5 @@
 // ---------- Jadwal siklus mode otomatis (kolom jadwal di tabel devices) ----------
-import { supabase, DEVICE_ID, el } from "./core.js";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208d";
 
 export function initSchedule() {
   const SCHED_TABLE = "devices"; // kolom jadwal di baris alat
@@ -27,7 +27,7 @@ export function initSchedule() {
     if (!el("schedIntervalM")) return;
     const { data, error } = await supabase
       .from(SCHED_TABLE)
-      .select("interval_detik,pompa_detik,valve_detik,baca_sensor_detik,stabil_detik,sampel_ms,trim_persen")
+      .select("*")
       .eq("project", "hydrosense")
       .eq("name", DEVICE_ID)
       .maybeSingle();
@@ -45,8 +45,9 @@ export function initSchedule() {
       el("schedStabil").value = data.stabil_detik;
       el("schedSampel").value = (data.sampel_ms ?? 1000) / 1000;
       el("schedTrim").value = data.trim_persen ?? 15;
+      el("schedMulai").value = data.jadwal_mulai || "";
       setSchedLog(
-        `Jadwal aktif: siklus tiap ${fmtDur(data.interval_detik)}, pompa maks ${fmtDur(data.pompa_detik)}, valve maks ${fmtDur(data.valve_detik)}, baca sensor ${fmtDur(data.baca_sensor_detik)}, stabil ${data.stabil_detik} dtk`,
+        `Jadwal aktif: ${data.jadwal_mulai ? "mulai " + data.jadwal_mulai + " WITA, " : ""}siklus tiap ${fmtDur(data.interval_detik)}, pompa maks ${fmtDur(data.pompa_detik)}, valve maks ${fmtDur(data.valve_detik)}, baca sensor ${fmtDur(data.baca_sensor_detik)}, stabil ${data.stabil_detik} dtk`,
         false,
       );
     } else {
@@ -91,6 +92,7 @@ export function initSchedule() {
           stabil_detik: stabil,
           sampel_ms: sampelMs,
           trim_persen: trim,
+          jadwal_mulai: el("schedMulai").value || null,
         })
         .eq("project", "hydrosense")
         .eq("name", DEVICE_ID)
@@ -99,11 +101,16 @@ export function initSchedule() {
       if (!baris || baris.length === 0)
         throw new Error("baris alat tidak ditemukan di tabel devices");
       setSchedLog(
-        `Tersimpan: siklus tiap ${fmtDur(interval)}, pompa maks ${fmtDur(pompa)}, valve maks ${fmtDur(valve)}, baca sensor ${fmtDur(baca)}, stabil ${stabil} dtk, sampel tiap ${sampelMs / 1000} dtk, buang ${trim}%. Alat membaca perubahan dalam sekitar 30 detik.`,
+        `Tersimpan: ${el("schedMulai").value ? "mulai " + el("schedMulai").value + " WITA, " : ""}siklus tiap ${fmtDur(interval)}, pompa maks ${fmtDur(pompa)}, valve maks ${fmtDur(valve)}, baca sensor ${fmtDur(baca)}, stabil ${stabil} dtk, sampel tiap ${sampelMs / 1000} dtk, buang ${trim}%. Alat membaca perubahan dalam sekitar 30 detik.`,
         false,
       );
     } catch (err) {
-      setSchedLog("Gagal menyimpan: " + err.message, true);
+      setSchedLog(
+        /jadwal_mulai/.test(err.message)
+          ? "Gagal menyimpan: jalankan migrasi 0018 di Supabase dulu."
+          : "Gagal menyimpan: " + err.message,
+        true,
+      );
     } finally {
       btn.disabled = false;
     }
