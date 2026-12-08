@@ -1,6 +1,6 @@
 // Kartu "Lokasi Alat": teks yang diketik operator (devices.lokasi_teks). Tidak memakai GPS.
 // Tamu hanya membaca. Dimuat untuk peran tamu/operator.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261208g";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208h";
 
 const POLL_MS = 60000;
 const BELUM_ADA = "Lokasi belum diisi.";

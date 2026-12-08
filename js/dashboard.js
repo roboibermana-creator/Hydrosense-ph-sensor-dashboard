@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208g";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208g";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208h";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208h";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208g";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208g";
+} from "./range.js?v=20261208h";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208h";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -667,30 +667,65 @@ function hmiSambungJeda(ctx, segmen, warna) {
   ctx.restore();
 }
 
-// Bila ada jeda panjang, tampilkan hanya rangkaian data TERBARU (asal cukup titik): sumbu waktu
-// yang membentang berhari-hari membuat tiap kelompok data menciut jadi garis tipis.
-function hmiRangkaianTerbaru(items) {
-  const segmen = hmiPecahJeda(items);
-  const akhir = segmen[segmen.length - 1];
-  return segmen.length > 1 && akhir.length >= 10 ? akhir : items;
+// Sumbu waktu dipadatkan: jam-jam tanpa data cukup jadi celah sempit, sisanya dibagi ke tiap
+// rangkaian data menurut banyak titiknya. Tanpa ini data yang jarang menciut jadi paku tipis.
+function hmiSkalaWaktu(waktu, x0, lebar) {
+  const segmen = hmiPecahJeda(waktu.map((t) => ({ t })));
+  const jeda = segmen.length - 1;
+  const lebarJeda = Math.min(28, (lebar * 0.3) / Math.max(jeda, 1));
+  const bobot = segmen.map((s) => Math.max(s.length - 1, 3));
+  const total = bobot.reduce((a, b) => a + b, 0);
+  let x = x0;
+  const blok = segmen.map((s, i) => {
+    const w = ((lebar - jeda * lebarJeda) * bobot[i]) / total;
+    const hasil = { dari: s[0].t, sampai: s.at(-1).t, x, w };
+    x += w + lebarJeda;
+    return hasil;
+  });
+  const X = (t) => {
+    const b = blok.findLast((k) => t >= k.dari) ?? blok[0];
+    if (b.sampai === b.dari) return b.x + b.w / 2;
+    return b.x + Math.min(1, (t - b.dari) / (b.sampai - b.dari)) * b.w;
+  };
+  return { X, blok, lebarJeda };
+}
+
+// Pita abu-abu di tempat jeda, lalu label jam yang tidak saling menimpa.
+function hmiPitaJeda(ctx, { blok, lebarJeda }, atas, tinggi) {
+  ctx.fillStyle = "#f4f5f7";
+  blok.slice(1).forEach((b) => ctx.fillRect(b.x - lebarJeda + 2, atas, lebarJeda - 4, tinggi));
+}
+
+function hmiLabelSumbuWaktu(ctx, skala, H, W) {
+  const { blok, X } = skala;
+  const rentang = blok.at(-1).sampai - blok[0].dari;
+  ctx.save();
+  ctx.font = "11px Consolas, 'Roboto Mono', monospace";
+  ctx.fillStyle = "#5b6670";
+  ctx.textAlign = "left";
+  const calon = [];
+  for (const b of blok) {
+    const n = Math.max(1, Math.floor(b.w / 150));
+    for (let i = 0; i < n; i++) calon.push(b.dari + ((b.sampai - b.dari) * i) / n);
+  }
+  // label akhir selalu ada, sisanya diisi selama tidak bertabrakan
+  const akhir = labelWaktu(blok.at(-1).sampai, rentang);
+  const batasKanan = W - 4 - ctx.measureText(akhir).width;
+  ctx.fillText(akhir, batasKanan, H - 8);
+  let terpakai = 0;
+  for (const t of calon) {
+    const teks = labelWaktu(t, rentang);
+    const lebar = ctx.measureText(teks).width;
+    const x = Math.max(4, X(t) - lebar / 2);
+    if (x < terpakai + 12 || x + lebar > batasKanan - 12) continue;
+    ctx.fillText(teks, x, H - 8);
+    terpakai = x + lebar;
+  }
+  ctx.restore();
 }
 
 // Kurva halus (interpolasi kubik monoton) dipakai bersama dari chart.js.
 const hmiSmoothPath = smoothPath;
-
-// Rata-rata bergerak terpusat untuk meredam data yang sangat bergerigi di grafik "Semua".
-// Hanya mengubah GAMBAR garis; angka di legenda dan tooltip tetap data asli.
-// 1 = tanpa perataan; makin besar makin halus (disarankan 3-9, ganjil).
-const HMI_SMOOTH_WINDOW = 5;
-function hmiMovingAvg(vals, w) {
-  if (w <= 1) return vals.slice();
-  const half = Math.floor(w / 2);
-  return vals.map((_, i) => {
-    let sum = 0, c = 0;
-    for (let j = Math.max(0, i - half); j <= Math.min(vals.length - 1, i + half); j++) { sum += vals[j]; c++; }
-    return sum / c;
-  });
-}
 
 // Rentang panjang (> 20 jam) butuh tanggal di sumbu waktu.
 const labelWaktu = (t, lebar) => (lebar > 20 * 3600e3 ? fmtTanggalJam(t) : formatTime(t).slice(0, 5));
@@ -700,14 +735,14 @@ function hmiPaintChart() {
   const canvas = document.getElementById("dashChart");
   if (!canvas || !canvas.offsetParent) return;
   const m = hmiState.metric;
+  canvas.parentElement.classList.toggle("semua", m === "all"); // 4 panel butuh lebih tinggi
   if (m === "all") return hmiPaintAll(canvas);
   const lim = HMI_LIMIT[m];
   const src =
     m === "rain" ? hmiState.rainEntries : m === "wl" && hmiState.levelEntries.length ? hmiState.levelEntries : hmiState.entries;
-  let pts = src
+  const pts = src
     .map((e) => ({ t: parseTimestamp(e.timestamp), v: e[m] }))
     .filter((p) => p.t !== null && p.v !== null && p.v !== undefined);
-  if (!batasRentang()) pts = hmiRangkaianTerbaru(pts);
 
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
@@ -737,8 +772,8 @@ function hmiPaintChart() {
   const rapi = rentangRapi(lo, hi, SPAN_MIN[m]);
   [lo, hi] = rentangSumbu(m, rapi.lo, rapi.hi);
   const bagi = lo === rapi.lo && hi === rapi.hi ? rapi.bagi : 5;
-  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
-  const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
+  const skala = hmiSkalaWaktu(pts.map((p) => p.t), L, W - L - R);
+  const { X } = skala;
   const Y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
 
   // satuan sumbu Y
@@ -752,13 +787,8 @@ function hmiPaintChart() {
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
     ctx.fillText(v.toFixed(desimalSkala((hi - lo) / bagi)), L - 6, y + 4);
   }
-  ctx.textAlign = "center";
-  for (let i = 0; i <= 4; i++) {
-    const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
-    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-    ctx.textAlign = i === 4 ? "right" : "center";
-    ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
-  }
+  hmiLabelSumbuWaktu(ctx, skala, H, W);
+  hmiPitaJeda(ctx, skala, T, H - T - B);
 
   // rentang aman + garis batas
   potongArea(ctx, L, T, W - L - R, H - T - B);
@@ -811,14 +841,13 @@ function hmiRenderAllLegend(last) {
       const off = hmiState.hidden.has(s.k);
       return `<button type="button" class="lg-all${off ? " off" : ""}" data-k="${s.k}" style="border:0;background:none;cursor:pointer;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;opacity:${off ? 0.4 : 1}"><i style="display:inline-block;width:18px;height:3px;background:${s.color}"></i>${s.name} <b>${v === null || v === undefined ? "-" : v.toFixed(s.dec) + s.unit}</b></button>`;
     }).join("") +
-    '<span class="hint">Tiap garis diskalakan otomatis menurut datanya; klik nama untuk sembunyikan</span>';
+    '<span class="hint">Pita abu-abu = jeda tanpa data (dipadatkan); klik nama untuk sembunyikan</span>';
 }
 
 function hmiPaintAll(canvas) {
-  let rows = hmiState.entries
+  const rows = hmiState.entries
     .map((e) => ({ t: parseTimestamp(e.timestamp), vals: e }))
     .filter((r) => r.t !== null);
-  if (!batasRentang()) rows = hmiRangkaianTerbaru(rows);
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.floor(rect.width * ratio));
@@ -826,11 +855,12 @@ function hmiPaintAll(canvas) {
   const ctx = canvas.getContext("2d");
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const W = rect.width, H = rect.height;
-  const L = 46, R = 16, T = 14, B = 28;
+  const L = 46, R = 16, T = 4, B = 26;
   ctx.clearRect(0, 0, W, H);
-  ctx.font = "11px Consolas, 'Roboto Mono', monospace";
   hmiRenderAllLegend(rows.length ? rows[rows.length - 1].vals : null);
-  if (!rows.length) {
+  const ada = (r, k) => r.vals[k] !== null && r.vals[k] !== undefined;
+  const tampil = ALL_SERIES.filter((s) => !hmiState.hidden.has(s.k) && rows.some((r) => ada(r, s.k)));
+  if (!tampil.length) {
     ctx.fillStyle = "#5b6670";
     ctx.font = "13px 'Segoe UI', Roboto, sans-serif";
     ctx.textAlign = "center";
@@ -838,39 +868,43 @@ function hmiPaintAll(canvas) {
     hmiState.pts = [];
     return;
   }
-  const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1;
-  const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
-  const Y = (f) => T + (1 - f) * (H - T - B);
+  const skala = hmiSkalaWaktu(rows.map((r) => r.t), L, W - L - R);
+  rows.forEach((r) => (r.x = skala.X(r.t)));
+  const tinggi = (H - T - B) / tampil.length;
 
-  ctx.strokeStyle = "#eef0f2"; ctx.lineWidth = 1; ctx.fillStyle = "#5b6670"; ctx.textAlign = "right";
-  for (let i = 0; i <= 4; i++) {
-    const y = Y(i / 4);
-    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    ctx.fillText(i * 25 + "%", L - 6, y + 4);
-  }
-  ctx.textAlign = "center";
-  for (let i = 0; i <= 4; i++) {
-    const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
-    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-    ctx.textAlign = i === 4 ? "right" : "center";
-    ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
-  }
+  tampil.forEach((s, i) => {
+    const have = rows.filter((r) => ada(r, s.k));
+    const vals = have.map((r) => r.vals[s.k]);
+    const { lo, hi } = rentangRapi(Math.min(...vals), Math.max(...vals), SPAN_MIN[s.k]);
+    const atas = T + i * tinggi + 20, bawah = T + (i + 1) * tinggi - 6;
+    const Y = (v) => atas + ((hi - v) / (hi - lo)) * (bawah - atas);
 
-  rows.forEach((r) => (r.x = X(r.t)));
-  for (const s of ALL_SERIES) {
-    if (hmiState.hidden.has(s.k)) continue;
-    const have = rows.filter((r) => r.vals[s.k] !== null && r.vals[s.k] !== undefined);
-    if (!have.length) continue;
-    // Diratakan dulu (HMI_SMOOTH_WINDOW), baru dinormalkan ke 0-100% dan digambar sebagai kurva halus.
-    const smooth = hmiMovingAvg(have.map((r) => r.vals[s.k]), HMI_SMOOTH_WINDOW);
-    const { lo, hi } = rentangRapi(Math.min(...smooth), Math.max(...smooth), SPAN_MIN[s.k]);
-    const F = (v) => (v - lo) / (hi - lo);
-    const curve = have.map((r, i) => ({ t: r.t, x: r.x, y: Y(F(smooth[i])) }));
-    const bagian = hmiPecahJeda(curve);
+    // judul panel: nama parameter dan satuannya
+    ctx.textAlign = "left";
+    ctx.font = "700 11px 'Segoe UI', Roboto, sans-serif";
+    ctx.fillStyle = s.color;
+    ctx.fillRect(L, atas - 13, 10, 3);
+    ctx.fillStyle = "#1f2933";
+    ctx.fillText(s.unit ? `${s.name} (${s.unit.trim()})` : s.name, L + 16, atas - 8);
+
+    hmiPitaJeda(ctx, skala, atas, bawah - atas);
+    ctx.font = "10px Consolas, 'Roboto Mono', monospace";
+    ctx.strokeStyle = "#e9ecef";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#5b6670";
+    ctx.textAlign = "right";
+    const desimal = desimalSkala((hi - lo) / 2);
+    for (const v of [lo, (lo + hi) / 2, hi]) {
+      ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+      ctx.fillText(v.toFixed(desimal), L - 6, Y(v) + 3);
+    }
+
+    const kurva = have.map((r) => ({ t: r.t, x: r.x, y: Y(r.vals[s.k]) }));
+    const bagian = hmiPecahJeda(kurva);
     hmiSambungJeda(ctx, bagian, s.color);
     for (const seg of bagian) {
       if (seg.length < 2) {
-        ctx.beginPath(); ctx.arc(seg[0].x, seg[0].y, 2, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(seg[0].x, seg[0].y, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = s.color; ctx.fill();
         continue;
       }
@@ -878,10 +912,12 @@ function hmiPaintAll(canvas) {
       hmiSmoothPath(ctx, seg);
       ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
     }
-    const lp = curve[curve.length - 1];
-    ctx.beginPath(); ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
+    const ujung = kurva[kurva.length - 1];
+    ctx.beginPath(); ctx.arc(ujung.x, ujung.y, 4, 0, Math.PI * 2);
     ctx.fillStyle = s.color; ctx.fill();
-  }
+  });
+
+  hmiLabelSumbuWaktu(ctx, skala, H, W);
   hmiState.pts = rows.map((r) => ({ x: r.x, y: H / 2, t: r.t, all: r.vals }));
   hmiState.chartBox = { L, R, T, B, W, H };
 }

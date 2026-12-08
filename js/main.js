@@ -7,8 +7,8 @@
 // Modul kontrol, kalibrasi, jadwal, dan editor tata letak hanya DIMUAT untuk operator.
 // Catatan: pembatasan tampilan ini bukan pengaman utama; yang mengunci penulisan ke
 // alat adalah trigger/RLS di database, yang memeriksa peran akun yang sedang masuk.
-import { getAccess } from "./auth.js?v=20261208g";
-import { initAuthUi } from "./auth-ui.js?v=20261208g";
+import { getAccess } from "./auth.js?v=20261208h";
+import { initAuthUi } from "./auth-ui.js?v=20261208h";
 
 const access = await getAccess();
 const role = access.role;
@@ -26,37 +26,37 @@ if (role === "visitor") {
   });
 }
 
-await import("./nav.js?v=20261208g");
-await import("./dashboard.js?v=20261208g");
-await import("./rain.js?v=20261208g");
+await import("./nav.js?v=20261208h");
+await import("./dashboard.js?v=20261208h");
+await import("./rain.js?v=20261208h");
 
 // Kolom teks status kolam (air kering = jadwal otomatis ditolak), untuk semua peran.
-const { initKolam } = await import("./kolam.js?v=20261208g");
+const { initKolam } = await import("./kolam.js?v=20261208h");
 initKolam();
 
 // Status kalibrasi pH di Dashboard Utama (baca saja, untuk semua peran).
-const { initCalibStatus } = await import("./calib-status.js?v=20261208g");
+const { initCalibStatus } = await import("./calib-status.js?v=20261208h");
 initCalibStatus();
 
 if (role !== "operator") {
   // Status valve/pompa tetap tampil di Dashboard Utama, tapi hanya dibaca.
-  const { initGuestStatus } = await import("./guest-status.js?v=20261208g");
+  const { initGuestStatus } = await import("./guest-status.js?v=20261208h");
   initGuestStatus();
 }
 
 // Ekspor Excel pH & TSS: boleh untuk semua peran (data hanya dibaca).
-const { initEkspor } = await import("./ekspor.js?v=20261208g");
+const { initEkspor } = await import("./ekspor.js?v=20261208h");
 initEkspor();
 
 if (role === "tamu" || role === "operator") {
-  const { initRainPage } = await import("./rain-page.js?v=20261208g");
+  const { initRainPage } = await import("./rain-page.js?v=20261208h");
   initRainPage();
-  const { initLokasi } = await import("./lokasi.js?v=20261208g");
+  const { initLokasi } = await import("./lokasi.js?v=20261208h");
   initLokasi();
 }
 
 if (role === "operator") {
-  const { initPumpLog } = await import("./pump-log.js?v=20261208g");
+  const { initPumpLog } = await import("./pump-log.js?v=20261208h");
   initPumpLog();
   const [
     { initControl },
@@ -70,16 +70,16 @@ if (role === "operator") {
     { initMinAir },
     { initJaringan },
   ] = await Promise.all([
-    import("./control.js?v=20261208g"),
-    import("./calibration-tss.js?v=20261208g"),
-    import("./tss-factor.js?v=20261208g"),
-    import("./ph-calibration.js?v=20261208g"),
-    import("./mode.js?v=20261208g"),
-    import("./countdown.js?v=20261208g"),
-    import("./schedule.js?v=20261208g"),
-    import("./layout-editor.js?v=20261208g"),
-    import("./min-air.js?v=20261208g"),
-    import("./jaringan.js?v=20261208g"),
+    import("./control.js?v=20261208h"),
+    import("./calibration-tss.js?v=20261208h"),
+    import("./tss-factor.js?v=20261208h"),
+    import("./ph-calibration.js?v=20261208h"),
+    import("./mode.js?v=20261208h"),
+    import("./countdown.js?v=20261208h"),
+    import("./schedule.js?v=20261208h"),
+    import("./layout-editor.js?v=20261208h"),
+    import("./min-air.js?v=20261208h"),
+    import("./jaringan.js?v=20261208h"),
   ]);
 
   initControl();

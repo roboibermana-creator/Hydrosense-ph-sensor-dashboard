@@ -1,6 +1,6 @@
 // Kartu curah hujan (kolom rain_* di tabel 'Hydrosense table').
-import { supabase, numeric, parseTimestamp } from "./core.js?v=20261208g";
-import { hmiSetKpi, jamData } from "./dashboard.js?v=20261208g";
+import { supabase, numeric, parseTimestamp } from "./core.js?v=20261208h";
+import { hmiSetKpi, jamData } from "./dashboard.js?v=20261208h";
 
 
 // ---------------- Rain gauge (kolom rain_* di "Hydrosense table") ----------------
