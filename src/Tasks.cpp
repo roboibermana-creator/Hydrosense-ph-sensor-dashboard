@@ -2,7 +2,7 @@
 //   taskKontrol  (core 1, prio 3) state machine + perintah web + aktuator
 //   taskSerial   (core 1, prio 2) menu Serial Monitor
 //   logManual    (core 0, prio 1) log pH+TSS di mode manual
-//   kirimLevel   (core 0, prio 1) kirim level air tiap 5 detik
+//   kirimLevel   (core 0, prio 1) kirim level air tiap 10 menit
 //   ota          (core 0, prio 2) lihat OTA.cpp
 #include "Tasks.h"
 #include "App.h"
@@ -145,16 +145,16 @@ static void taskLoggingManual(void *) {
   }
 }
 
-// Kirim level air ke "Hydrosense table" (baris level-only) tiap 5 detik, terpisah dari
-// logging pH/TSS -- tetap jalan walau sensor RS485 tidak terpasang, dan di
-// mode manual maupun otomatis.
-// WiFi 5 dtk; lewat GSM 15 dtk saat dashboard dibuka, 60 dtk saat tidak dipakai.
+// Mode otomatis: kirim level air ke "Hydrosense table" (baris level-only) tiap 10 menit,
+// terpisah dari siklus pH/TSS (radar hanya syarat siklus, bukan monitoring rapat).
 static void taskKirimLevel(void *) {
+  unsigned long slotTerkirim = 0;
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 15000, 60000)));
+    vTaskDelay(pdMS_TO_TICKS(10000));
     // Mode manual: level (radar) hanya dibaca saat BACA SENSOR ditekan (ikut baris pH/TSS).
-    if (!modeOtomatis || !internetSiap())
+    if (!modeOtomatis || !internetSiap() || slotKirimBerkala() == slotTerkirim)
       continue;
+    slotTerkirim = slotKirimBerkala();
     float levelPercent = 0.0, distanceCm = 0.0, currentMa = 0.0;
     readTankSensor(levelPercent, distanceCm, currentMa);
     if (!levelSensorValid()) { // radar putus: jangan kirim level palsu

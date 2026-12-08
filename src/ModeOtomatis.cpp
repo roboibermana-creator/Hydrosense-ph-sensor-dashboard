@@ -48,6 +48,13 @@ static unsigned long slotSekarang() {
   return nomorSlot(waktuLokal(), jadwalMulaiDetik, jedaSiklusMs / 1000UL);
 }
 
+unsigned long slotKirimBerkala() {
+  const unsigned long jeda = 600; // detik
+  if (time(nullptr) <= 1700000000)
+    return millis() / (jeda * 1000UL) + 1; // jam belum valid
+  return nomorSlot(waktuLokal(), jadwalMulaiDetik > 0 ? jadwalMulaiDetik : 0, jeda);
+}
+
 static void jadwalTandaiSlot() {
   if (jadwalJamAktif())
     slotTerakhir = slotSekarang();

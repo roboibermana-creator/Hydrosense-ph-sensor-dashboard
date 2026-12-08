@@ -74,17 +74,24 @@ static uint32_t hitungUlang() {
   return tipsJam;
 }
 
-static void rainKirim() {
+// waktu = 0: dicatat saat diterima server; selain itu dipakai sebagai waktu data.
+static void rainKirim(time_t waktu = 0) {
   String payload = "{\"rain_mm_per_hour\":" + String(mmJam, 1) +
-                   ",\"rain_mm_today\":" + String(mmHari, 1) + "}";
+                   ",\"rain_mm_today\":" + String(mmHari, 1);
+  if (waktu) {
+    struct tm t;
+    char iso[24];
+    gmtime_r(&waktu, &t);
+    strftime(iso, sizeof(iso), "%Y-%m-%dT%H:%M:%SZ", &t);
+    payload += String(",\"timestamp\":\"") + iso + "\"";
+  }
+  payload += "}";
   int kode = -1;
   if (!kirimPayloadMentah(payload, kode)) {
     Serial.printf("[RAIN] gagal kirim (HTTP %d)\n", kode);
     sdQueueTambah(payload); // hanya berhasil bila antrean SD aktif
   }
 }
-
-static const unsigned long RAIN_KIRIM_S = 600; // jeda kirim ke server
 
 static void perbarui(unsigned long &slotTerkirim) {
   uint32_t total;
@@ -103,6 +110,9 @@ static void perbarui(unsigned long &slotTerkirim) {
       if (hariTersimpan != hari) { tipsHariIni = 0; hariBerganti = true; }
       hariSekarang = hari;
     } else if (hari != hariSekarang) {
+      // Total akhir hari kemarin dikirim dulu (bertanggal 23.59.59) sebelum di-nol-kan.
+      if (tipsHariIni > 0)
+        rainKirim((time_t)(hari * 86400UL - RAIN_TZ_OFFSET_S - 1));
       tipsHariIni = 0;
       hariSekarang = hari;
       hariBerganti = true;
@@ -123,11 +133,7 @@ static void perbarui(unsigned long &slotTerkirim) {
 
   // Satu kiriman per slot 10 menit. Hujan di sela slot tidak hilang: totalnya
   // akumulatif. Offline saat slot tiba -> dikirim begitu online lagi.
-  unsigned long slot =
-      now > EPOCH_VALID_MIN
-          ? nomorSlot((unsigned long)now + RAIN_TZ_OFFSET_S,
-                      jadwalMulaiDetik > 0 ? jadwalMulaiDetik : 0, RAIN_KIRIM_S)
-          : millis() / (RAIN_KIRIM_S * 1000UL) + 1; // jam belum valid
+  unsigned long slot = slotKirimBerkala();
   if (slot == slotTerkirim || !internetSiap())
     return;
   slotTerkirim = slot;

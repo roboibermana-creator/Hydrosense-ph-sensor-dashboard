@@ -43,6 +43,8 @@ extern bool siklusPertama;           // true = belum ada siklus sejak boot
 extern long jadwalMulaiDetik;        // detik sejak tengah malam; -1 = mati
 extern unsigned long slotTerakhir;   // slot yang sudah dipakai; 0 = tunggu slot berikutnya
 bool jadwalJamAktif();
+// Nomor slot 10 menit untuk kiriman berkala (hujan & level), sejajar jam mulai siklus.
+unsigned long slotKirimBerkala();
 long jadwalSisaDetik();              // detik ke awal siklus berikutnya
 extern unsigned long timerKurasMulai;
 extern unsigned long intervalSampelMs; // jeda antar sampel di jendela baca
