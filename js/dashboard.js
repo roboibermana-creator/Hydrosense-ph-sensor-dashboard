@@ -10,7 +10,6 @@ const SUMBU_TETAP = {
   ph: { lo: 0, hi: 10, bagi: 5 }, // 0, 2, 4, 6, 8, 10
   tss: { lo: 0, hi: 5000, bagi: 5 }, // 0, 1000, ... 5000 (garis baku mutu 200 ada di dekat dasar)
   wl: { lo: 0, hi: 100, bagi: 4 },
-  ntu: { lo: 0, hi: 1000, bagi: 5 }, // hanya dipakai tab "Semua"
   temp: { lo: 0, hi: 50, bagi: 5 }, // hanya dipakai tab "Semua"
 };
 const SUMBU_PER_KANVAS = { "#teleChart": "ph", "#tssChart": "tss", "#wlChart": "wl" };
@@ -297,7 +296,6 @@ function updateLatest(latest, isConnected) {
     document.querySelector("#wlStatusSummaryText").innerHTML = "-";
     document.querySelector("#voltNowSummary").textContent = "-";
     document.querySelector("#tempNowSummary").textContent = "-";
-    document.querySelector("#ntuNowSummary").textContent = "-";
     document.querySelector("#distNowSummary").textContent = "-";
 
     document.querySelector("#lastUpdate").textContent = formatTime(
@@ -380,8 +378,6 @@ function updateLatest(latest, isConnected) {
   const ntu = numeric(latest?.ntu);
   document.querySelector("#ntuNow").textContent =
     ntu !== null ? ntu.toFixed(1) : "-";
-  document.querySelector("#ntuNowSummary").textContent =
-    ntu !== null ? ntu.toFixed(1) + " NTU" : "-";
   document.querySelector("#distNow").textContent = "-";
   document.querySelector("#distNowSummary").textContent = "-";
 
@@ -549,7 +545,6 @@ const hmiState = { metric: "ph", entries: [], levelEntries: [], rainEntries: [],
 const ALL_SERIES = [
   { k: "ph", name: "pH", color: "#0b5cad", dec: 2, unit: "" },
   { k: "tss", name: "TSS", color: "#e65100", dec: 0, unit: " mg/L" },
-  { k: "ntu", name: "NTU", color: "#7b1fa2", dec: 1, unit: " NTU" },
   { k: "wl", name: "Level", color: "#00897b", dec: 0, unit: " %" },
   { k: "temp", name: "Suhu", color: "#8d6e63", dec: 1, unit: " \u00B0C" },
 ];
@@ -814,7 +809,7 @@ function hmiRenderAllLegend(last) {
       const off = hmiState.hidden.has(s.k);
       return `<button type="button" class="lg-all${off ? " off" : ""}" data-k="${s.k}" style="border:0;background:none;cursor:pointer;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;opacity:${off ? 0.4 : 1}"><i style="display:inline-block;width:18px;height:3px;background:${s.color}"></i>${s.name} <b>${v === null || v === undefined ? "-" : v.toFixed(s.dec) + s.unit}</b></button>`;
     }).join("") +
-    '<span class="hint">Skala tetap: pH 0-10, TSS 0-5000, NTU 0-1000, Level 0-100, Suhu 0-50; klik nama untuk sembunyikan</span>';
+    '<span class="hint">Skala tetap: pH 0-10, TSS 0-5000, Level 0-100, Suhu 0-50; klik nama untuk sembunyikan</span>';
 }
 
 function hmiPaintAll(canvas) {

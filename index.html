@@ -7,7 +7,7 @@
     <title>HydroSense — IoT Monitor</title>
     <link rel="icon" href="gambarpixel/logo-hydrosense.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css?v=20261206b" />
-    <link rel="stylesheet" href="layout.css?v=20261105b" />
+    <link rel="stylesheet" href="layout.css?v=20261208a" />
     <link rel="stylesheet" href="theme-industrial.css?v=20261101d" />
     <link rel="stylesheet" href="theme-hmi.css?v=20261127a" />
     <link rel="stylesheet" href="edit-layout.css?v=20261105b" />
@@ -187,7 +187,7 @@
                 <b id="tssNowSummary">-</b><span>mg/L</span>
               </div>
               <div class="kpi-sub">
-                Turbidity <b id="ntuNowSummary">-</b> · Data sesi
+                Data sesi
                 <b id="sessionReadingsTssSummary">0</b>
               </div>
               <div class="kpi-bar">
@@ -510,7 +510,9 @@
               ><span class="signal">&#9679; &#9679; &#9679;</span>
             </div>
           </section>
-          <section class="data-panel voltage-panel">
+          <!-- Turbidity disembunyikan: bacaannya belum terbukti. Tidak dihapus supaya
+               nomor kartu di tata letak tersimpan tidak bergeser. -->
+          <section class="data-panel voltage-panel" style="display: none">
             <div class="panel-heading">
               <span>SENSOR TURBIDITY</span><i>STABLE</i>
             </div>
@@ -1431,6 +1433,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261208b"></script>
+    <script type="module" src="js/main.js?v=20261208c"></script>
   </body>
 </html>

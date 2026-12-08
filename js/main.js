@@ -27,7 +27,7 @@ if (role === "visitor") {
 }
 
 await import("./nav.js");
-await import("./dashboard.js?v=20261208a");
+await import("./dashboard.js?v=20261208b");
 await import("./rain.js?v=20261106g");
 
 // Kolom teks status kolam (air kering = jadwal otomatis ditolak), untuk semua peran.

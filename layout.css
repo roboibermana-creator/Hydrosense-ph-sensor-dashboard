@@ -233,3 +233,10 @@ html[data-nav-dir="back"]::view-transition-new(page) {
 .chart-dot[hidden] {
   display: none;
 }
+
+/* Panel turbidity disembunyikan: kartu TSS mengisi seluruh barisnya. */
+@media (min-width: 691px) {
+  #page-tss-sensor > .ph-panel {
+    grid-column: 1 / 3;
+  }
+}
