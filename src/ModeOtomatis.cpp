@@ -163,6 +163,7 @@ void handleModeOtomatis() {
                   "%lu dtk, valve maks %lu dtk)\n",
                   jedaSiklusMs / 1000UL, pompaMaksMs / 1000UL,
                   valveMaksMs / 1000UL);
+    pompaDihentikanPenuh = false;
     pompaOn();
     timerIsiChamberMulai = millis();
     state = STATE_AUTO_ISI_CHAMBER;
@@ -177,13 +178,14 @@ void handleModeOtomatis() {
       floatHighSejak = 0;
     else if (floatHighSejak == 0)
       floatHighSejak = millis();
-    bool floatHigh =
-        floatHighSejak != 0 && millis() - floatHighSejak >= FLOAT_DEBOUNCE_MS;
+    bool floatHigh = pompaDihentikanPenuh ||
+        (floatHighSejak != 0 && millis() - floatHighSejak >= FLOAT_DEBOUNCE_MS);
     bool timeout = (millis() - timerIsiChamberMulai) >= pompaMaksMs;
 
     if (floatHigh || timeout)
       floatHighSejak = 0; // reset untuk siklus berikutnya
     if (floatHigh) {
+      pompaDihentikanPenuh = false;
       pompaOff();
       timerStabilisasiMulai = millis();
       state = STATE_AUTO_STABILISASI;

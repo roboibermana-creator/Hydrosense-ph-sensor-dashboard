@@ -38,6 +38,12 @@ void handleInisialisasi() {
 #endif
     break;
   case STATE_CEK_KONEKSI:
+    // Boot tanpa jaringan dengan mode terakhir otomatis: setelah 2 menit jalankan jadwal.
+    if (lanjutTanpaJaringan(modeDiketahui, modeOtomatis) && millis() >= 120000UL) {
+      Serial.println(F("[MODE] Belum online -> jalankan jadwal otomatis tersimpan."));
+      state = STATE_A_CEK_STOP;
+      break;
+    }
     // Throttle: jangan panggil supabaseSiap() (HTTP request) tiap iterasi
     // loop(), cukup tiap INTERVAL_RETRY_WIFI_MS -- supaya loop() tetap
     // responsif membaca command Serial selagi menunggu koneksi.
@@ -102,22 +108,21 @@ void handleInisialisasi() {
     if (gagalBacaTerakhir != 0 && millis() - gagalBacaTerakhir < 2000UL)
       break;
     KontrolManual k = bacaKontrolDariSupabase();
-    // Bacaan pertama setelah boot bukan "keluar dari otomatis": alat belum
-    // pernah menjalankan mode apa pun (valve sudah ditutup saat boot).
-    static bool modeDiketahui = false;
+    // Sebelum mode diketahui, bacaan "manual" bukan "keluar dari otomatis".
     AksiMode aksi = aksiBacaMode(k.ok, k.mode == "otomatis",
                                  modeDiketahui && modeOtomatis);
     if (aksi == AKSI_TAHAN) {
-      // Mode tidak diketahui (jaringan putus): mode TIDAK diubah, siklus baru
-      // ditunda sampai mode berhasil dibaca. Jadwal tidak direset.
+      // Jaringan putus: mode TIDAK diubah dan jadwal tidak direset. Bila terakhir
+      // otomatis, siklus tetap jalan (data disimpan di SD); selain itu menunggu.
+      bool lanjut = lanjutTanpaJaringan(modeDiketahui, modeOtomatis);
       static unsigned long logTerakhir = 0;
       if (gagalBacaTerakhir == 0 || millis() - logTerakhir > 30000UL) {
         logTerakhir = millis();
-        Serial.println(F("[MODE] Mode dari web tidak terbaca -> menunggu, "
-                         "mode tidak diubah."));
+        Serial.println(lanjut ? F("[MODE] Web tidak terbaca -> jadwal otomatis tetap jalan.")
+                              : F("[MODE] Web tidak terbaca -> menunggu, mode tidak diubah."));
       }
       gagalBacaTerakhir = millis() | 1UL;
-      state = STATE_A_CEK_STOP;
+      state = lanjut ? STATE_AUTO_BACA_LEVEL : STATE_A_CEK_STOP;
       break;
     }
     gagalBacaTerakhir = 0;

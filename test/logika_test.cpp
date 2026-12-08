@@ -107,3 +107,8 @@ static_assert(nomorSlot(HARI + 36000 + 86400, 36000, 25200) !=
                   nomorSlot(HARI + 36000 + 86400 - 1, 36000, 25200),
               "jam mulai hari berikutnya = slot baru");
 static_assert(detikKeSlotBerikut(HARI + 3600, 36000, 3600) == 3600, "sebelum jam mulai tetap per jam");
+
+// ---- Jaringan putus: siklus tetap jalan hanya bila mode terakhir yang diketahui otomatis ----
+static_assert(lanjutTanpaJaringan(true, true), "otomatis diketahui -> jadwal tetap jalan");
+static_assert(!lanjutTanpaJaringan(true, false), "manual tidak boleh jadi otomatis");
+static_assert(!lanjutTanpaJaringan(false, true), "mode belum pernah diketahui -> diam");

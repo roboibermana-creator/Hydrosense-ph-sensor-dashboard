@@ -14,6 +14,7 @@
  *   OTA.cpp        -> upload firmware lewat WiFi
  * ===================================================================== */
 #include "App.h"
+#include "Simpan.h"
 #include "Tasks.h"
 #include <esp_system.h>
 
@@ -84,6 +85,8 @@ float ntuTerakhir = NAN; // register 6-7 TSS (dugaan NTU)
 float tssRawTerakhir = 0.0; // rata-rata raw sensor (sebelum kalibrasi) --
                             // dipakai untuk sample kalibrasi TSS di dashboard
 bool modeOtomatis = true;
+bool modeDiketahui = false;
+volatile bool pompaDihentikanPenuh = false;
 const float TINGGI_PASANG_CM = 100.0;
 const float AMBANG_TINGGI_AIR_CM = 20.0;
 const unsigned long TIMEOUT_ISI_MS = 5UL * 60UL * 1000UL;
@@ -142,6 +145,7 @@ void setup() {
   // jadi command kalibrasi tetap bisa dipakai walau device masih offline.
   tampilkanMenuSerial();
   state = STATE_INIT;
+  setelanMuat(); // mode, jadwal, kalibrasi TSS terakhir (dipakai bila boot tanpa jaringan)
   mulaiSemuaTask();
 }
 

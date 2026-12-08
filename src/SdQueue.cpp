@@ -9,7 +9,8 @@
 
 // ---------------------------------------------------------------------
 // Antrean data offline di SD card (lihat SdQueue.h).
-// Format baris: {"ts":<epoch|0>,"ms":<millis>,"b":<id boot>,"d":{payload}}
+// Format baris: {"ts":<epoch|0>,"ms":<millis>,"b":<id boot>,"t":<tabel>,"d":{payload}}
+//   t hanya ada untuk "pump_log"; tanpa t = tabel pembacaan.
 //   ts = waktu pengukuran (detik epoch UTC) kalau jam sudah valid saat itu;
 //   0  = jam belum valid (belum NTP). Kalau baris itu dari boot yang SAMA dan
 //        NTP sudah berhasil sesudahnya, waktunya dihitung dari ms.
@@ -81,13 +82,15 @@ static void tulisPos(uint32_t pos) {
   f.close();
 }
 
-bool sdQueueTambah(const String &payload) {
+bool sdQueueTambah(const String &payload, const char *tabel) {
   if (!sdSiap)
     return false;
   time_t now = time(nullptr);
   uint32_t ts = (now > EPOCH_VALID_MIN) ? (uint32_t)now : 0;
   String baris = "{\"ts\":" + String(ts) + ",\"ms\":" + String(millis()) +
-                 ",\"b\":" + String(bootId) + ",\"d\":" + payload + "}\n";
+                 ",\"b\":" + String(bootId) +
+                 (tabel ? String(",\"t\":\"") + tabel + "\"" : String()) +
+                 ",\"d\":" + payload + "}\n";
   if (!kunci(3000))
     return false;
   File f = SD.open(FILE_ANTRE, FILE_APPEND);
@@ -134,6 +137,7 @@ static int kirimSatuBaris() {
 
   baris.trim();
   bool lewati = false;
+  bool riwayatPompa = false;
   String payload;
   if (baris.length() == 0) {
     lewati = true;
@@ -145,14 +149,22 @@ static int kirimSatuBaris() {
       time_t ts = (time_t)(doc["ts"] | 0UL);
       uint32_t ms = doc["ms"] | 0UL;
       uint32_t b = doc["b"] | 0UL;
-      if (ts == 0 && b == bootId && epochSaatBoot != 0)
-        ts = epochSaatBoot + (time_t)(ms / 1000UL);
+      if (ts == 0 && b == bootId) {
+        // Jam belum tersinkron: tunggu (maks 10 menit sejak boot) supaya waktunya benar.
+        if (epochSaatBoot == 0 && millis() < 600000UL)
+          return 0;
+        if (epochSaatBoot != 0)
+          ts = epochSaatBoot + (time_t)(ms / 1000UL);
+      }
+      riwayatPompa = strcmp(doc["t"] | "", "pump_log") == 0;
+      const char *kolomWaktu = riwayatPompa ? "selesai" : "timestamp";
       JsonObject d = doc["d"];
       if (d.isNull()) {
         lewati = true;
       } else {
-        if (ts > EPOCH_VALID_MIN)
-          d["timestamp"] = isoUtc(ts);
+        // Waktu yang sudah ada di payload (mis. total hujan akhir hari) dipertahankan.
+        if (ts > EPOCH_VALID_MIN && !d.containsKey(kolomWaktu))
+          d[kolomWaktu] = isoUtc(ts);
         serializeJson(d, payload);
       }
     }
@@ -160,7 +172,8 @@ static int kirimSatuBaris() {
 
   if (!lewati) {
     int kode = -1;
-    bool ok = kirimPayloadMentah(payload, kode);
+    bool ok = riwayatPompa ? kirimRiwayatPompaKeSupabase(payload, kode)
+                           : kirimPayloadMentah(payload, kode);
     if (!ok) {
       // 4xx (selain 408/429) = payload ditolak permanen -> lewati supaya
       // antrean tidak macet selamanya; selain itu coba lagi nanti.

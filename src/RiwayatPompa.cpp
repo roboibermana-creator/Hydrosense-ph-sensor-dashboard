@@ -1,10 +1,11 @@
 // Catatan pompa diantre di RAM lalu dikirim task heartbeat, supaya mematikan
-// pompa tidak pernah menunggu jaringan. Gagal kirim = tetap di antrean (maks 20,
-// yang terlama dibuang). Antrean hilang bila alat reboot.
+// pompa tidak pernah menunggu jaringan. Gagal kirim = dipindah ke antrean SD
+// (tahan reboot). Tanpa SD tetap di RAM (maks 20, yang terlama dibuang).
 #include "RiwayatPompa.h"
 #include "Config.h"
 #include "Modes.h"
 #include "Network.h"
+#include "SdQueue.h"
 #include <freertos/queue.h>
 #include <time.h>
 
@@ -64,7 +65,8 @@ void riwayatPompaKirim() {
     }
     payload += "}";
     int kode = -1;
-    if (!kirimRiwayatPompaKeSupabase(payload, kode)) {
+    if (!kirimRiwayatPompaKeSupabase(payload, kode) &&
+        !sdQueueTambah(payload, "pump_log")) {
       Serial.printf("[POMPA] riwayat belum terkirim (HTTP %d)\n", kode);
       return;
     }

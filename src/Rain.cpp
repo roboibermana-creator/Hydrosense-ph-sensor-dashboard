@@ -132,9 +132,9 @@ static void perbarui(unsigned long &slotTerkirim) {
                   (unsigned)delta, mmJam, mmHari);
 
   // Satu kiriman per slot 10 menit. Hujan di sela slot tidak hilang: totalnya
-  // akumulatif. Offline saat slot tiba -> dikirim begitu online lagi.
+  // akumulatif. Offline saat slot tiba -> disimpan di SD (tanpa SD: tunggu online).
   unsigned long slot = slotKirimBerkala();
-  if (slot == slotTerkirim || !internetSiap())
+  if (slot == slotTerkirim || (!internetSiap() && !sdQueueSiap()))
     return;
   slotTerkirim = slot;
   rainKirim();

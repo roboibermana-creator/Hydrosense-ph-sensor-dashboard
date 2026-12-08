@@ -16,8 +16,9 @@ void sdQueueMulai();
 bool sdQueueSiap();
 
 // Tambah satu payload JSON (satu baris, tanpa newline) ke antrean. false kalau
-// SD tidak siap atau gagal menulis.
-bool sdQueueTambah(const String &payload);
+// SD tidak siap atau gagal menulis. tabel = nullptr berarti tabel pembacaan;
+// "pump_log" untuk riwayat pompa.
+bool sdQueueTambah(const String &payload, const char *tabel = nullptr);
 
 // Cetak status antrean (SD, ukuran, byte tertunda, waktu NTP) ke Serial.
 void sdQueueStatus();

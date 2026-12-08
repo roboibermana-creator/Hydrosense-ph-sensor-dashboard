@@ -387,24 +387,11 @@ bool kirimRiwayatPompaKeSupabase(const String &payload, int &kodeHttp) {
 }
 
 bool kirimLevelKeAPI(float levelPercent, float distanceCm) {
-  if (!internetSiap())
-    return false;
-
-  HttpKlien http;
-  String url = String(SUPABASE_URL) + "/rest/v1/" + TABLE_WATER_LEVEL;
-  http.begin(url);
-  konfigurasiTimeoutHttp(http);
-  http.addHeader("apikey", SUPABASE_API_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("Prefer", "return=minimal");
-
   String payload = "{\"water_level\":" + String(levelPercent, 1) +
                    ",\"distance_cm\":" + String(distanceCm, 1) + "}";
-
-  int kodeHttp = http.POST(payload);
-  http.end();
-  return (kodeHttp == 200 || kodeHttp == 201);
+  int kodeHttp = -1;
+  // Gagal / offline -> antrean SD (dikirim ulang dengan waktu aslinya).
+  return kirimPayloadMentah(payload, kodeHttp) || sdQueueTambah(payload);
 }
 
 bool kirimStatusErrorKeAPI(int modbusErrorCount) {

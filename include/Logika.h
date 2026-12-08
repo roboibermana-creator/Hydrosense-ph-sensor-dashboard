@@ -15,6 +15,12 @@ constexpr AksiMode aksiBacaMode(bool bacaOk, bool webOtomatis,
                           : AKSI_MANUAL;
 }
 
+// Mode tidak terbaca (jaringan putus / alat reboot offline): siklus terjadwal tetap
+// jalan bila mode terakhir yang diketahui otomatis.
+constexpr bool lanjutTanpaJaringan(bool modeDiketahui, bool otomatis) {
+  return modeDiketahui && otomatis;
+}
+
 // ---------------- Tinggi air dari radar 4-20 mA ----------------
 // Keluaran radar mencakup 0..rentangCm. terbalik = keluaran adalah JARAK ke
 // permukaan air (tinggi air = maksimum - jarak); kalau tidak, keluaran adalah

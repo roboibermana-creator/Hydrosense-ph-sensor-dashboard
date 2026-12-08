@@ -61,6 +61,9 @@ extern float tssRawTerakhir;
 extern float suhuTssTerakhir; // suhu dari sensor TSS (NAN kalau belum terbaca)
 extern float ntuTerakhir;    // register 6-7 sensor TSS (dugaan NTU), NAN kalau belum terbaca
 extern bool modeOtomatis;
+extern bool modeDiketahui; // mode pernah dibaca dari web (atau dipulihkan dari NVS)
+// Diisi task jaga pompa saat ia mematikan pompa karena chamber penuh.
+extern volatile bool pompaDihentikanPenuh;
 // Mode manual: true = operator menekan BACA SENSOR di dashboard; taskLoggingManual membaca pH, TSS,
 // dan level SEKALI lalu mengirimnya (Tasks.cpp). Diisi ModeManual.cpp dari params.baca_id.
 extern volatile bool bacaSensorDiminta;

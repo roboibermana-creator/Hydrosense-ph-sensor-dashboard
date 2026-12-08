@@ -11,11 +11,13 @@
 #include "Kolam.h"
 #include "Rain.h"
 #include "RiwayatPompa.h"
+#include "Simpan.h"
 
 // ---------------- Kontrol: state machine utama ----------------
 static void langkahKontrol() {
   // 0. Relay valve tidak dibiarkan diberi tegangan setelah motor sampai ujung.
   valveUpdate();
+  setelanSimpanBilaBerubah();
   // 1b. Override manual dari web -- lihat catatan di atas
   // cekOverrideManualDariWeb().
   cekOverrideManualDariWeb();
@@ -62,6 +64,31 @@ static void taskKontrol(void *) {
   for (;;) {
     langkahKontrol();
     vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+// ---------------- Jaga pompa saat mengisi chamber ----------------
+// Task kontrol bisa tertahan belasan detik oleh HTTP yang timeout (sinyal jelek),
+// jadi float switch & batas waktu pompa juga dijaga di sini.
+static void taskJagaPompa(void *) {
+  unsigned long penuhSejak = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(100));
+    if (state != STATE_AUTO_ISI_CHAMBER || !pumpState) {
+      penuhSejak = 0;
+      continue;
+    }
+    if (!bacaFloatSwitch())
+      penuhSejak = 0;
+    else if (penuhSejak == 0)
+      penuhSejak = millis();
+    if (penuhSejak != 0 && millis() - penuhSejak >= FLOAT_DEBOUNCE_MS) {
+      pompaDihentikanPenuh = true;
+      pompaOff();
+    } else if (millis() - timerIsiChamberMulai >= pompaMaksMs) {
+      riwayatPompaWaktuHabis();
+      pompaOff(); // alarm dipasang task kontrol
+    }
   }
 }
 
@@ -152,7 +179,9 @@ static void taskKirimLevel(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10000));
     // Mode manual: level (radar) hanya dibaca saat BACA SENSOR ditekan (ikut baris pH/TSS).
-    if (!modeOtomatis || !internetSiap() || slotKirimBerkala() == slotTerkirim)
+    // Offline: tetap dibaca bila bisa disimpan di SD.
+    if (!modeDiketahui || !modeOtomatis || slotKirimBerkala() == slotTerkirim ||
+        (!internetSiap() && !sdQueueSiap()))
       continue;
     slotTerkirim = slotKirimBerkala();
     float levelPercent = 0.0, distanceCm = 0.0, currentMa = 0.0;
@@ -163,7 +192,7 @@ static void taskKirimLevel(void *) {
       continue;
     }
     if (!kirimLevelKeAPI(levelPercent, distanceCm))
-      Serial.println(F("[LEVEL] GAGAL kirim level ke Supabase"));
+      Serial.println(F("[LEVEL] Level tidak terkirim dan tidak tersimpan"));
   }
 }
 
@@ -174,9 +203,9 @@ static void taskKirimLevel(void *) {
 static void taskHeartbeat(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 10000, 30000)));
+    riwayatPompaKirim(); // offline: dipindah ke antrean SD
     if (!internetSiap())
       continue;
-    riwayatPompaKirim();
     if (!modeOtomatis) {
       kirimHeartbeatKeSupabase("manual", "manual", -1, pumpState,
                                valveTerbuka(), bacaFloatSwitch());
@@ -226,6 +255,8 @@ void mulaiSemuaTask() {
   rainMulai();    // rain gauge tipping bucket (GPIO4)
   gsmMulai();     // modem SIM7600: data seluler (no-op bila PAKAI_GSM 0)
   xTaskCreatePinnedToCore(taskKontrol, "kontrol", 16384, nullptr, 3, nullptr,
+                          1);
+  xTaskCreatePinnedToCore(taskJagaPompa, "jagaPompa", 4096, nullptr, 4, nullptr,
                           1);
   xTaskCreatePinnedToCore(taskSerial, "serial", 16384, nullptr, 2, nullptr, 1);
   xTaskCreatePinnedToCore(taskLoggingManual, "logManual", 16384, nullptr, 1,
