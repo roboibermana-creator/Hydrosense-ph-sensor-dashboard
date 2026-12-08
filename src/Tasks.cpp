@@ -92,15 +92,15 @@ static void taskSerial(void *) {
 
 // ---------------- Pembacaan sensor di MODE MANUAL ----------------
 // Mode manual TIDAK membaca sensor terus-menerus (hemat kuota GSM & umur sensor). pH, TSS, dan
-// level (radar) dibaca SEKALI tiap operator menekan BACA SENSOR di dashboard (bacaSensorDiminta,
-// ModeManual.cpp). Pengecualian: selama dashboard berada di halaman KALIBRASI, sensor dibaca
-// berkala -- wizard kalibrasi TSS mengambil sampel dari heartbeat (tss_raw) dan butuh nilai segar.
+// level (radar) dibaca & disimpan ke riwayat SEKALI tiap operator menekan BACA SENSOR di dashboard
+// (bacaSensorDiminta, ModeManual.cpp); selain itu angka di dashboard diam. Selama dashboard di
+// halaman KALIBRASI, TSS tetap dibaca berkala TANPA disimpan: hanya memperbarui tss_raw di
+// heartbeat, yang disampel wizard kalibrasi TSS.
 // Berjalan di task FreeRTOS sendiri (core 0) supaya pembacaan sensor yang lambat/timeout (Modbus)
 // dan HTTPS TIDAK menahan polling command pompa di loop() utama. Di mode otomatis task ini diam
 // (pembacaan ditangani state machine).
 // Interval berkala (kalibrasi): WiFi 15 dtk; lewat GSM 30 dtk.
 static unsigned long intervalLogManualMs() { return intervalJalur(15000, 30000, 30000); }
-static const unsigned long INTERVAL_LOG_GAGAL_MS = 60000;
 
 static void taskLoggingManual(void *) {
   unsigned long berkalaBerikut = 0; // millis(); baca berkala berikutnya (hanya saat kalibrasi)
@@ -121,6 +121,11 @@ static void taskLoggingManual(void *) {
     float tssRaw = 0.0f, tss = 0.0f;
     if (xSemaphoreTake(modbusMutex, pdMS_TO_TICKS(30000)) != pdTRUE)
       continue;
+    if (!diminta) {
+      bacaRataRataTSS(3, &tssRaw); // memperbarui tssRawTerakhir saja; tidak disimpan
+      xSemaphoreGive(modbusMutex);
+      continue;
+    }
     hasil = bacaProsesPH();
     tss = bacaRataRataTSS(3, &tssRaw);
     xSemaphoreGive(modbusMutex);
@@ -129,13 +134,11 @@ static void taskLoggingManual(void *) {
     if (!hasil.valid && tssRaw == 0.0f) {
       Serial.println(F("[LOG] Sensor pH & TSS tidak menjawab -- data tidak "
                        "dikirim."));
-      // Sensor diam: perpanjang interval berkala supaya tidak spam bus RS485.
-      berkalaBerikut = millis() + INTERVAL_LOG_GAGAL_MS;
       continue;
     }
     // kirimDataKeAPI juga membaca radar dan mengirim level air dalam baris yang sama.
     bool ok = kirimDataKeAPI(hasil, tss);
-    Serial.printf("[LOG] (%s) pH=%s TSS=%.2f -> %s\n", diminta ? "diminta" : "berkala",
+    Serial.printf("[LOG] pH=%s TSS=%.2f -> %s\n",
                   hasil.valid ? String(hasil.ph, 2).c_str() : "n/a", tss,
                   ok ? "terkirim" : "GAGAL kirim");
   }
