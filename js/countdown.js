@@ -2,8 +2,8 @@
 // Alat mengirim mode/fase/next_cycle_s + heartbeat_at tiap 5 detik. Sisa
 // detik dihitung turun di browser antar poll; denyut >20 dtk = alat offline.
 // (state.hb dipakai juga oleh calibration-tss.js)
-import { supabase, DEVICE_ID, el, state, formatTime } from "./core.js?v=20261208h";
-import { alatSegar } from "./alat-status.js?v=20261208h";
+import { supabase, DEVICE_ID, el, state, formatTime } from "./core.js?v=20261208i";
+import { alatSegar } from "./alat-status.js?v=20261208i";
 
 export function initCountdown() {
   const fmtHitung = (s) =>

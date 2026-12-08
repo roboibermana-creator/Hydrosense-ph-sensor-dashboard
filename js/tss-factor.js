@@ -1,7 +1,7 @@
 // ---------------- Faktor kalibrasi di dalam sensor TSS (alamat 4-5) ----------------
 // ESP32 mengeksekusi perintah baca/tulis/uji lewat tabel
 // device_commands (type=tss_hw) (tanpa USB/Serial Monitor).
-import { supabase, DEVICE_ID, el, numeric } from "./core.js?v=20261208h";
+import { supabase, DEVICE_ID, el, numeric } from "./core.js?v=20261208i";
 
 export function initTssFactor() {
   if (!el("btnBacaFaktor")) return;

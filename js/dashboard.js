@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208h";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208h";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208i";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208i";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208h";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208h";
+} from "./range.js?v=20261208i";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208i";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -138,7 +138,7 @@ function updateLevel(levelEntries) {
   const avg = vals.length
     ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(0) + " cm"
     : "--";
-  ["#avgWl", "#avgWlSummary", "#avgWlCtrl"].forEach(
+  ["#avgWl", "#avgWlCtrl"].forEach(
     (s) => (document.querySelector(s).textContent = avg),
   );
 }
@@ -442,8 +442,6 @@ async function refreshDashboard() {
           ) / phEntries.length
         ).toFixed(2)
       : "--";
-    document.querySelector("#avgPhSummary").textContent =
-      document.querySelector("#avgPh").textContent;
     document.querySelector("#avgPhCtrl").textContent =
       document.querySelector("#avgPh").textContent;
 
@@ -469,10 +467,8 @@ async function refreshDashboard() {
           ) / tssEntries.length
         ).toFixed(1)
       : "0";
-    document.querySelector("#avgTssSummary").textContent =
-      document.querySelector("#avgTss").textContent + " mg/L";
     document.querySelector("#avgTssCtrl").textContent =
-      document.querySelector("#avgTssSummary").textContent;
+      document.querySelector("#avgTss").textContent + " mg/L";
 
     updateLevel(levelEntries);
 
