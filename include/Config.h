@@ -65,7 +65,8 @@
 // penggaris di bibir dalam corong, karena kesalahan luas langsung menggeser hasil kalibrasi.
 // Corong bulat: 3.14159 * (diameter/2)^2.
 #define RAIN_LUAS_CORONG_MM2 (110.0f * 50.0f)
-#define RAIN_DEBOUNCE_MS 50  // abaikan ketukan yang datang lebih cepat dari ini
+#define RAIN_DEBOUNCE_MS 300 // jarak minimal antar ketukan (ember tidak bisa lebih cepat)
+#define RAIN_MIN_LOW_MS 20   // kontak harus LOW selama ini; gangguan 50 Hz LOW-nya < 20 ms
 #define RAIN_TZ_OFFSET_S (7 * 3600) // WIB: batas "hari ini" = tengah malam lokal
 
 // --- GSM/4G: modul SIMCom SIM7600 (lihat Gsm.cpp) ---

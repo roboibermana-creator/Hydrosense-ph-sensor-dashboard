@@ -1,13 +1,17 @@
 // Rain gauge tipping bucket: kontak reed antara RAIN_PIN dan GND (INPUT_PULLUP).
-//  - ISR menghitung ketukan (FALLING) dengan debounce RAIN_DEBOUNCE_MS.
+//  - ISR (CHANGE) menghitung ketukan saat kontak lepas, hanya bila LOW bertahan minimal
+//    RAIN_MIN_LOW_MS dan berjarak RAIN_DEBOUNCE_MS dari ketukan sebelumnya (saringan gangguan).
 //  - Task tiap 60 detik memindahkan hitungan ke ember per-menit (60 ember =
 //    jendela bergulir 1 jam -> mm/jam) dan ke total hari ini.
 //  - Total hari ini disimpan di NVS (bertahan saat reboot) dan di-nol-kan pada
 //    tengah malam waktu lokal (butuh jam NTP valid; sebelum itu hanya menghitung).
 //  - Hasil dikirim ke "Hydrosense table" (rain_mm_per_hour, rain_mm_today),
-//    kolom yang sudah dibaca halaman Rain Gauge dashboard.
+//    kolom yang sudah dibaca halaman Rain Gauge dashboard. Mode otomatis: berkala.
+//    Mode manual: hanya saat BACA SENSOR (rainKirim); ketukan tetap dihitung terus.
 #include "Rain.h"
 #include "App.h"
+#include "Logika.h"
+#include "Modes.h"
 #include "SdQueue.h"
 #include <Preferences.h>
 #include <time.h>
@@ -15,9 +19,21 @@
 static volatile uint32_t tipsTotal = 0;
 static volatile uint32_t tipTerakhirMs = 0;
 
+static volatile uint32_t lowSejakMs = 0;
+static volatile bool kontakLow = false;
+
 static void IRAM_ATTR isrRain() {
   uint32_t now = millis();
-  if (now - tipTerakhirMs >= RAIN_DEBOUNCE_MS) {
+  if (digitalRead(RAIN_PIN) == LOW) {
+    lowSejakMs = now;
+    kontakLow = true;
+    return;
+  }
+  if (!kontakLow)
+    return;
+  kontakLow = false;
+  if (ketukanHujanSah(now - lowSejakMs, now - tipTerakhirMs, RAIN_MIN_LOW_MS,
+                      RAIN_DEBOUNCE_MS)) {
     tipTerakhirMs = now;
     tipsTotal++;
   }
@@ -57,6 +73,16 @@ static uint32_t hitungUlang() {
   return tipsJam;
 }
 
+void rainKirim() {
+  String payload = "{\"rain_mm_per_hour\":" + String(mmJam, 1) +
+                   ",\"rain_mm_today\":" + String(mmHari, 1) + "}";
+  int kode = -1;
+  if (!kirimPayloadMentah(payload, kode)) {
+    Serial.printf("[RAIN] gagal kirim (HTTP %d)\n", kode);
+    sdQueueTambah(payload); // hanya berhasil bila antrean SD aktif
+  }
+}
+
 static void perbarui(unsigned long &kirimBerikutnya) {
   uint32_t total;
   portENTER_CRITICAL(&rainMux);
@@ -93,18 +119,11 @@ static void perbarui(unsigned long &kirimBerikutnya) {
                   (unsigned)delta, mmJam, mmHari);
 
   // Kirim tiap menit selagi hujan (ada ketukan dalam 1 jam), tiap 5 menit kalau kering.
-  if (millis() < kirimBerikutnya)
+  if (!modeOtomatis || millis() < kirimBerikutnya)
     return;
   kirimBerikutnya = millis() + (tipsJam > 0 ? 60000UL : 300000UL);
-  if (!internetSiap())
-    return;
-  String payload = "{\"rain_mm_per_hour\":" + String(mmJam, 1) +
-                   ",\"rain_mm_today\":" + String(mmHari, 1) + "}";
-  int kode = -1;
-  if (!kirimPayloadMentah(payload, kode)) {
-    Serial.printf("[RAIN] gagal kirim (HTTP %d)\n", kode);
-    sdQueueTambah(payload); // hanya berhasil bila antrean SD aktif
-  }
+  if (internetSiap())
+    rainKirim();
 }
 
 static void taskRain(void *) {
@@ -123,7 +142,7 @@ void rainMulai() {
   mmPerTip = rainPrefs.getFloat("mmtip", RAIN_MM_PER_TIP);
   mmHari = tipsHariIni * mmPerTip;
   pinMode(RAIN_PIN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(RAIN_PIN), isrRain, FALLING);
+  attachInterrupt(digitalPinToInterrupt(RAIN_PIN), isrRain, CHANGE);
   Serial.printf("[RAIN] siap di GPIO%d, %.2f mm/ketukan, hari ini (tersimpan) %.1f mm\n",
                 RAIN_PIN, (double)mmPerTip, mmHari);
   xTaskCreatePinnedToCore(taskRain, "rain", 8192, nullptr, 1, nullptr, 0);

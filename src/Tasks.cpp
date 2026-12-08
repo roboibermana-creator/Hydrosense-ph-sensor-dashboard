@@ -129,6 +129,7 @@ static void taskLoggingManual(void *) {
     hasil = bacaProsesPH();
     tss = bacaRataRataTSS(3, &tssRaw);
     xSemaphoreGive(modbusMutex);
+    rainKirim(); // hujan ikut dikirim walau sensor pH/TSS diam
 
     // Kedua sensor diam -> jangan kirim angka 0 palsu ke dashboard.
     if (!hasil.valid && tssRaw == 0.0f) {

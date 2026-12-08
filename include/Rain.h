@@ -10,6 +10,9 @@ void rainMulai();
 float rainMmPerJam();
 float rainMmHariIni();
 
+// Kirim mm/jam & mm hari ini ke dashboard sekarang (mode manual: saat BACA SENSOR).
+void rainKirim();
+
 // --- Dipakai perintah Serial (SerialMenu.cpp) ---
 float rainMmPerTip();
 bool rainSetMmPerTip(float mm); // 0,01..5 mm; disimpan di NVS (menimpa RAIN_MM_PER_TIP)

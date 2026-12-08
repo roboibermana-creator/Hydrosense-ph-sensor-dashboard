@@ -71,3 +71,13 @@ static_assert(bolehPerintahValve(false, 11, 10, true),
               "perintah baru yang berbeda dijalankan");
 static_assert(!bolehPerintahValve(false, 11, 10, false),
               "perintah sama tidak diulang");
+
+// ---- Rain gauge: gangguan listrik tidak boleh terhitung sebagai ketukan ----
+// ketukanHujanSah(lamaLowMs, sejakKetukanMs, minLowMs, jedaMs)
+static_assert(!ketukanHujanSah(10, 60000, 20, 300),
+              "LOW setengah gelombang 50 Hz (10 ms) harus ditolak");
+static_assert(!ketukanHujanSah(19, 60000, 20, 300), "LOW kurang dari batas ditolak");
+static_assert(ketukanHujanSah(20, 300, 20, 300), "tepat di batas diterima");
+static_assert(ketukanHujanSah(100, 60000, 20, 300), "kontak reed normal diterima");
+static_assert(!ketukanHujanSah(100, 100, 20, 300),
+              "ketukan beruntun lebih cepat dari ember bisa bergerak ditolak");

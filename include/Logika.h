@@ -57,3 +57,12 @@ constexpr bool bolehPerintahValve(bool tutupTertunda, long idBaris,
   // baris web yang memicu perpindahan diabaikan supaya tidak membukanya lagi.
   return !tutupTertunda && idBaris != idDiabaikan && perintahBeda;
 }
+
+// ---------------- Saringan rain gauge ----------------
+// Ketukan dihitung hanya bila kontak reed menahan LOW minimal minLowMs DAN
+// jaraknya dari ketukan sebelumnya minimal jedaMs. Gangguan PLN 50 Hz di kabel
+// menahan LOW kurang dari 20 ms, jadi tidak lolos.
+constexpr bool ketukanHujanSah(unsigned long lamaLowMs, unsigned long sejakKetukanMs,
+                               unsigned long minLowMs, unsigned long jedaMs) {
+  return lamaLowMs >= minLowMs && sejakKetukanMs >= jedaMs;
+}
