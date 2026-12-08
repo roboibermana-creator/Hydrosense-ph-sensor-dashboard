@@ -23,7 +23,7 @@ export function initCountdown() {
     else if (state.hb.fase && /^(air kolam kering|sensor level kolam)/.test(state.hb.fase)) {
       c.textContent = "ditolak: " + state.hb.fase.replace(" - siklus ditolak", "");
     } else if (state.hb.fase && state.hb.fase.startsWith("siklus")) {
-      c.textContent = state.hb.fase + " (hitung mundur mulai setelah valve menutup)";
+      c.textContent = state.hb.fase + " (hitung mundur mulai setelah data dikirim)";
     } else {
       const s = Math.max(0, state.hb.sisa - Math.floor((Date.now() - state.hb.diterimaMs) / 1000));
       c.textContent = s === 0 ? "segera mulai" : fmtHitung(s);

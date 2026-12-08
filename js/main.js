@@ -73,7 +73,7 @@ if (role === "operator") {
     import("./tss-factor.js?v=20261108c"),
     import("./ph-calibration.js?v=20261106g"),
     import("./mode.js"),
-    import("./countdown.js?v=20261204c"),
+    import("./countdown.js?v=20261208a"),
     import("./schedule.js"),
     import("./layout-editor.js?v=20261127a"),
     import("./min-air.js?v=20261111c"),

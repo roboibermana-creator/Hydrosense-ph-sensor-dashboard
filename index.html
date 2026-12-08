@@ -1309,14 +1309,14 @@
                 SIMPAN JADWAL
               </button>
               <div style="margin-top: 8px; font-size: 11px; opacity: 0.8">
-                Urutan satu siklus: pompa isi (berhenti saat float switch HIGH,
-                atau saat waktu maks habis) → tunggu stabil → pH & TSS disampel
-                tiap "jeda antar sampel" selama "lama baca", disaring
-                trimmed mean (persen data ekstrem yang dibuang bisa diatur) → hasil
-                olahan dikirim
-                → valve buka sampai float switch LOW (atau waktu maks habis).
-                Siklus berikutnya dimulai tiap N menit setelah valve menutup.
-                Berlaku saat alat di mode otomatis.
+                Urutan satu siklus: valve buka membuang sampel lama (sampai float
+                switch LOW atau waktu maks habis) → valve tutup → pompa isi (berhenti
+                saat float switch HIGH, atau saat waktu maks habis) → tunggu stabil →
+                pH &amp; TSS disampel tiap "jeda antar sampel" selama "lama baca",
+                disaring trimmed mean (persen data ekstrem yang dibuang bisa diatur) →
+                hasil olahan dikirim. Valve tetap tertutup, sampel tetap di chamber
+                sampai siklus berikutnya. Jeda antar siklus dihitung sejak data
+                dikirim. Berlaku saat alat di mode otomatis.
               </div>
               <div class="warning" id="schedLog">&gt; MEMUAT JADWAL...</div>
             </section>
@@ -1431,6 +1431,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261208a"></script>
+    <script type="module" src="js/main.js?v=20261208b"></script>
   </body>
 </html>
