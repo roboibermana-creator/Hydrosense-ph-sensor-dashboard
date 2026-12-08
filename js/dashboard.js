@@ -81,7 +81,7 @@ async function getRainHistory() {
 function updateLevel(levelEntries) {
   const latest = levelEntries[levelEntries.length - 1];
   const latestMs = parseTimestamp(latest?.timestamp);
-  const fresh = latestMs !== null && Date.now() - latestMs < 30000;
+  const fresh = latestMs !== null && Date.now() - latestMs < 90000;
   const wl = fresh ? latest.wl : null;
   const dist = fresh ? latest.dist : null;
 
@@ -500,8 +500,10 @@ async function refreshDashboard() {
     document.querySelector("#avgWlCtrl").textContent =
       document.querySelector("#avgWl").textContent;
 
-    // Ada data di tabel level baru -> pakai itu untuk kartu/grafik level
-    if (levelEntries.length) updateLevel(levelEntries);
+    // Baris level-only hanya dikirim di mode otomatis. Pakai itu hanya bila lebih
+    // baru dari pembacaan sensor; di mode manual level ikut di baris pH/TSS.
+    const levelMs = parseTimestamp(levelEntries.at(-1)?.timestamp);
+    if (levelMs !== null && !(levelMs < latestMs)) updateLevel(levelEntries);
 
     updateDashboardHmi(latest, entries, levelEntries, isConnected);
 
