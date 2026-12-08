@@ -49,7 +49,7 @@
 // --- SD CARD (slot di Shield ESP32-S3 Pro, SPI) ---
 // Antrean data offline: pembacaan yang gagal terkirim disimpan di SD lalu
 // dikirim ulang saat online (lihat SdQueue.cpp). GPIO40 = CS SD.
-#define ENABLE_SD_QUEUE 0 // 1 = aktifkan antrean SD (butuh kartu FAT32 terpasang)
+#define ENABLE_SD_QUEUE 1 // 1 = aktifkan antrean SD (butuh kartu FAT32 terpasang)
 #define SD_CS_PIN 40
 #define SD_MOSI_PIN 11
 #define SD_SCK_PIN 12
