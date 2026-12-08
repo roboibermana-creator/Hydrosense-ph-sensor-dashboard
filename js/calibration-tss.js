@@ -3,7 +3,7 @@
 // (regresi linear least squares, sama seperti calibrateLinearRegression()
 // di firmware) atau diisi manual, lalu disimpan ke calibration (aksi=faktor).
 // ESP32 membaca baris terbaru tabel itu secara berkala dan menerapkannya.
-import { supabase, DEVICE_ID, el, numeric, state } from "./core.js?v=20261208f";
+import { supabase, DEVICE_ID, el, numeric, state } from "./core.js?v=20261208g";
 
 export function initCalibrationTss() {
 

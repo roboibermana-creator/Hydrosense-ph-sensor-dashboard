@@ -437,6 +437,7 @@
   height: 8px;
   background: rgba(30, 125, 50, 0.25);
 }
+.hmi-legend .lg-jeda { height: 0; background: none; border-top: 2px dashed rgba(11, 92, 173, 0.5); }
 .hmi-legend .hint {
   margin-left: auto;
   font-style: italic;

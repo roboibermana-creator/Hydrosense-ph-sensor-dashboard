@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208f";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208f";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208g";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208g";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208f";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208f";
+} from "./range.js?v=20261208g";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208g";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -649,6 +649,24 @@ function hmiPecahJeda(items) {
   return hasil;
 }
 
+// Jeda tanpa data disambung garis lurus putus-putus tipis: grafik tetap menyambung, tapi
+// jelas bagian itu bukan hasil pengukuran.
+function hmiSambungJeda(ctx, segmen, warna) {
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = warna;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 1; i < segmen.length; i++) {
+    const a = segmen[i - 1].at(-1), b = segmen[i][0];
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Bila ada jeda panjang, tampilkan hanya rangkaian data TERBARU (asal cukup titik): sumbu waktu
 // yang membentang berhari-hari membuat tiap kelompok data menciut jadi garis tipis.
 function hmiRangkaianTerbaru(items) {
@@ -738,6 +756,7 @@ function hmiPaintChart() {
   for (let i = 0; i <= 4; i++) {
     const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
+    ctx.textAlign = i === 4 ? "right" : "center";
     ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
   }
 
@@ -759,6 +778,7 @@ function hmiPaintChart() {
 
   // area + garis data
   const segmen = hmiPecahJeda(pts.map((p) => ({ t: p.t, x: X(p.t), y: Y(p.v) })));
+  hmiSambungJeda(ctx, segmen, "#0b5cad");
   for (const seg of segmen) {
     if (seg.length < 2) {
       ctx.beginPath(); ctx.arc(seg[0].x, seg[0].y, 2.5, 0, Math.PI * 2);
@@ -832,6 +852,7 @@ function hmiPaintAll(canvas) {
   for (let i = 0; i <= 4; i++) {
     const t = t0 + ((t1 - t0) * i) / 4, x = X(t);
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
+    ctx.textAlign = i === 4 ? "right" : "center";
     ctx.fillText(labelWaktu(t, t1 - t0), x, H - 8);
   }
 
@@ -845,7 +866,9 @@ function hmiPaintAll(canvas) {
     const { lo, hi } = rentangRapi(Math.min(...smooth), Math.max(...smooth), SPAN_MIN[s.k]);
     const F = (v) => (v - lo) / (hi - lo);
     const curve = have.map((r, i) => ({ t: r.t, x: r.x, y: Y(F(smooth[i])) }));
-    for (const seg of hmiPecahJeda(curve)) {
+    const bagian = hmiPecahJeda(curve);
+    hmiSambungJeda(ctx, bagian, s.color);
+    for (const seg of bagian) {
       if (seg.length < 2) {
         ctx.beginPath(); ctx.arc(seg[0].x, seg[0].y, 2, 0, Math.PI * 2);
         ctx.fillStyle = s.color; ctx.fill();
