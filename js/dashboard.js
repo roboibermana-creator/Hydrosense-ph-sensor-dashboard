@@ -1,22 +1,14 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208e";
-import { registerHover, smoothPath } from "./chart.js?v=20261208e";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208f";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208f";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208e";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208e";
+} from "./range.js?v=20261208f";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208f";
 
-// Rentang sumbu Y TETAP per metrik supaya kurva tidak "bergerigi" karena skala otomatis
-// memperbesar fluktuasi kecil. Hanya melebar bila data benar-benar keluar dari rentang.
-// bagi = jumlah garis bantu di grafik tren. Ubah angkanya di sini bila perlu. Hujan sengaja
-// tetap otomatis (tidak ada batas atas yang wajar).
-const SUMBU_TETAP = {
-  ph: { lo: 0, hi: 10, bagi: 5 }, // 0, 2, 4, 6, 8, 10
-  tss: { lo: 0, hi: 5000, bagi: 5 }, // 0, 1000, ... 5000 (garis baku mutu 200 ada di dekat dasar)
-  wl: { lo: 0, hi: 100, bagi: 4 },
-  temp: { lo: 0, hi: 50, bagi: 5 }, // hanya dipakai tab "Semua"
-};
+// Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
+const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
 // Radar hanya syarat siklus: yang ditampilkan tinggi air (cm) = tinggi kolam - jarak radar.
 // Alat mengirim persen terhadap tinggi kolam (devices.max_air_cm), jadi cm = persen x tinggi.
 const kolam = { max: 500, min: 20 };
@@ -90,7 +82,6 @@ async function muatBatasKolam() {
     kolam.min = numeric(data.min_air_cm) ?? 20;
     muatSetelan(data.batas_grafik);
   }
-  SUMBU_TETAP.wl.hi = kolam.max;
   terapkanBatas();
 }
 
@@ -214,24 +205,9 @@ function paintChart(entries, canvasId) {
     return;
   }
 
-  const low = Math.min(...points),
-    high = Math.max(...points),
-    padding = Math.max(0.05, (high - low) * 0.35);
-  let min = low - padding,
-    max = high + padding;
-  if (canvasId === "#tssChart" || canvasId === "#wlChart") {
-    if (max - min < 1) {
-      max += 10;
-      min = Math.max(0, min - 10);
-    }
-  }
-  const sumbu = SUMBU_TETAP[SUMBU_PER_KANVAS[canvasId]];
-  if (sumbu) {
-    // Rentang tetap; melebar hanya bila data keluar darinya.
-    min = low < sumbu.lo ? low - padding : sumbu.lo;
-    max = high > sumbu.hi ? high + padding : sumbu.hi;
-  }
-  [min, max] = rentangSumbu(SUMBU_PER_KANVAS[canvasId], min, max);
+  const k = SUMBU_PER_KANVAS[canvasId];
+  const rapi = rentangRapi(Math.min(...points), Math.max(...points), SPAN_MIN[k]);
+  const [min, max] = rentangSumbu(k, rapi.lo, rapi.hi);
 
   const width = rect.width,
     height = rect.height,
@@ -739,17 +715,10 @@ function hmiPaintChart() {
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (lim.min !== undefined) lo = Math.min(lo, lim.min);
   if (lim.max !== undefined) hi = Math.max(hi, lim.max);
-  const pad = Math.max((hi - lo) * 0.12, m === "ph" ? 0.2 : 2);
-  lo = Math.max(0, lo - pad); hi = hi + pad;
-  const sumbu = SUMBU_TETAP[m];
-  const bagi = sumbu ? sumbu.bagi : 4;
-  if (sumbu) {
-    // Rentang tetap (mis. pH 0-10); melebar hanya bila data keluar darinya.
-    const dMin = Math.min(...vals), dMax = Math.max(...vals);
-    lo = dMin < sumbu.lo ? Math.max(0, dMin - pad) : sumbu.lo;
-    hi = dMax > sumbu.hi ? dMax + pad : sumbu.hi;
-  }
-  [lo, hi] = rentangSumbu(m, lo, hi);
+  if (m === "rain") lo = 0; // akumulasi hari ini selalu dari nol
+  const rapi = rentangRapi(lo, hi, SPAN_MIN[m]);
+  [lo, hi] = rentangSumbu(m, rapi.lo, rapi.hi);
+  const bagi = lo === rapi.lo && hi === rapi.hi ? rapi.bagi : 5;
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
   const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
   const Y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
@@ -763,7 +732,7 @@ function hmiPaintChart() {
   for (let i = 0; i <= bagi; i++) {
     const v = lo + ((hi - lo) * i) / bagi, y = Y(v);
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    ctx.fillText(v.toFixed(m === "ph" || m === "rain" || hi - lo < 10 ? 1 : 0), L - 6, y + 4);
+    ctx.fillText(v.toFixed(desimalSkala((hi - lo) / bagi)), L - 6, y + 4);
   }
   ctx.textAlign = "center";
   for (let i = 0; i <= 4; i++) {
@@ -822,7 +791,7 @@ function hmiRenderAllLegend(last) {
       const off = hmiState.hidden.has(s.k);
       return `<button type="button" class="lg-all${off ? " off" : ""}" data-k="${s.k}" style="border:0;background:none;cursor:pointer;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;opacity:${off ? 0.4 : 1}"><i style="display:inline-block;width:18px;height:3px;background:${s.color}"></i>${s.name} <b>${v === null || v === undefined ? "-" : v.toFixed(s.dec) + s.unit}</b></button>`;
     }).join("") +
-    '<span class="hint">Skala tetap: pH 0-10, TSS 0-5000, Tinggi air 0 - tinggi kolam, Suhu 0-50; klik nama untuk sembunyikan</span>';
+    '<span class="hint">Tiap garis diskalakan otomatis menurut datanya; klik nama untuk sembunyikan</span>';
 }
 
 function hmiPaintAll(canvas) {
@@ -873,11 +842,8 @@ function hmiPaintAll(canvas) {
     if (!have.length) continue;
     // Diratakan dulu (HMI_SMOOTH_WINDOW), baru dinormalkan ke 0-100% dan digambar sebagai kurva halus.
     const smooth = hmiMovingAvg(have.map((r) => r.vals[s.k]), HMI_SMOOTH_WINDOW);
-    // Rentang TETAP per garis (SUMBU_TETAP), melebar hanya bila data keluar darinya.
-    const ax = SUMBU_TETAP[s.k];
-    const lo = ax ? Math.min(ax.lo, ...smooth) : Math.min(...smooth);
-    const hi = ax ? Math.max(ax.hi, ...smooth) : Math.max(...smooth);
-    const F = (v) => (hi - lo < 1e-9 ? 0.5 : (v - lo) / (hi - lo));
+    const { lo, hi } = rentangRapi(Math.min(...smooth), Math.max(...smooth), SPAN_MIN[s.k]);
+    const F = (v) => (v - lo) / (hi - lo);
     const curve = have.map((r, i) => ({ t: r.t, x: r.x, y: Y(F(smooth[i])) }));
     for (const seg of hmiPecahJeda(curve)) {
       if (seg.length < 2) {

@@ -1,12 +1,12 @@
 // Pengaturan grafik per parameter: rentang sumbu Y dan garis batas bawah/atas.
 // Disimpan di devices.batas_grafik (jsonb) supaya sama di semua perangkat; hanya operator yang
 // boleh mengubah (migrasi 0019). Isian kosong = bawaan.
-import { supabase, DEVICE_ID } from "./core.js?v=20261208e";
+import { supabase, DEVICE_ID } from "./core.js?v=20261208f";
 
 const PARAM = [
-  { k: "ph", nama: "pH", satuan: "pH", bawaan: ["0", "10", "6", "9"] },
-  { k: "tss", nama: "TSS", satuan: "mg/L", bawaan: ["0", "5000", "-", "200"] },
-  { k: "wl", nama: "Tinggi air", satuan: "cm", bawaan: ["0", "tinggi kolam", "", "-"] },
+  { k: "ph", nama: "pH", satuan: "pH", bawaan: ["otomatis", "otomatis", "6", "9"] },
+  { k: "tss", nama: "TSS", satuan: "mg/L", bawaan: ["otomatis", "otomatis", "-", "200"] },
+  { k: "wl", nama: "Tinggi air", satuan: "cm", bawaan: ["otomatis", "otomatis", "", "-"] },
   { k: "rain", nama: "Hujan", satuan: "mm", bawaan: ["0", "otomatis", "-", "-"] },
 ];
 const ISIAN = ["yMin", "yMax", "min", "max"];
@@ -34,7 +34,7 @@ export function pasangEditorGrafik({ minAir, onSimpan }) {
         ).join("")}</tr>`,
       ).join("")}</tbody>
     </table>
-    <p>Kosong = bawaan. Batas bawah tinggi air mengikuti batas minimal siklus di menu Kalibrasi.</p>
+    <p>Kosong = otomatis (sumbu mengikuti data) / baku mutu bawaan (garis batas). Batas bawah tinggi air mengikuti batas minimal siklus di menu Kalibrasi.</p>
     <p class="r-galat" role="alert"></p>
     <div class="grafik-aksi">
       <button type="button" class="hmi-btn g-simpan">Simpan</button>
@@ -65,8 +65,7 @@ export function pasangEditorGrafik({ minAir, onSimpan }) {
     }
     for (const p of PARAM) {
       const s = baru[p.k] || {};
-      const bawah = s.yMin ?? 0;
-      if ((s.yMax !== undefined && s.yMax <= bawah) || (s.min !== undefined && s.max !== undefined && s.max <= s.min)) {
+      if ((s.yMin !== undefined && s.yMax !== undefined && s.yMax <= s.yMin) || (s.min !== undefined && s.max !== undefined && s.max <= s.min)) {
         galat.textContent = `${p.nama}: nilai atas harus lebih besar dari nilai bawah.`;
         return;
       }

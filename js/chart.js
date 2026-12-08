@@ -1,5 +1,5 @@
 // Grafik garis sederhana + tooltip nilai saat kursor / jari di atas grafik.
-import { formatTime } from "./core.js?v=20261208e";
+import { formatTime } from "./core.js?v=20261208f";
 
 const hoverState = new WeakMap(); // canvas -> { pts, decimals, unit }
 
@@ -104,6 +104,28 @@ export function smoothPath(ctx, pts, moveFirst = true) {
 }
 
 /**
+ * Rentang sumbu Y otomatis mengikuti data, dibulatkan ke kelipatan 1/2/2,5/5 x 10^n.
+ * spanMin = rentang tersempit, supaya fluktuasi kecil tidak diperbesar jadi bergerigi.
+ * Tidak pernah di bawah nol (semua parameter bernilai positif). bagi = jumlah garis bantu.
+ */
+export function rentangRapi(min, max, spanMin) {
+  const tengah = (min + max) / 2;
+  const span = Math.max(max - min, spanMin);
+  const bawah = Math.max(0, tengah - span * 0.58);
+  const atas = tengah + span * 0.58;
+  const mentah = (atas - bawah) / 5;
+  const pangkat = 10 ** Math.floor(Math.log10(mentah));
+  const langkah = [1, 2, 2.5, 5, 10].find((k) => k * pangkat >= mentah) * pangkat;
+  const lo = Math.floor(bawah / langkah) * langkah;
+  const hi = Math.ceil(atas / langkah) * langkah;
+  return { lo, hi, bagi: Math.round((hi - lo) / langkah) };
+}
+
+// Jumlah desimal yang cukup untuk angka skala dengan jarak `langkah`.
+export const desimalSkala = (langkah) =>
+  [0, 1].find((d) => Math.abs(langkah * 10 ** d - Math.round(langkah * 10 ** d)) < 1e-6) ?? 2;
+
+/**
  * Gambar grafik garis dengan sumbu bernilai pada canvas, lalu kembalikan titiknya.
  * rows = [{ t (ms), v }] urut waktu naik.
  */
@@ -132,14 +154,11 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
   const T = 26;
   const B = 28;
   const vals = rows.map((r) => r.v);
-  let lo = Math.min(...vals);
-  let hi = Math.max(...vals);
-  const pad = Math.max((hi - lo) * 0.15, 0.5);
-  lo = minZero ? 0 : lo - pad;
-  hi = hi + pad;
-  lo = yMin ?? lo;
-  hi = yMax ?? hi;
+  const rapi = rentangRapi(minZero ? 0 : Math.min(...vals), Math.max(...vals), 5);
+  const lo = yMin ?? rapi.lo;
+  let hi = yMax ?? rapi.hi;
   if (hi <= lo) hi = lo + 1;
+  const bagi = lo === rapi.lo && hi === rapi.hi ? rapi.bagi : 5;
   const t0 = rows[0].t;
   const t1 = rows[rows.length - 1].t;
   const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
@@ -151,14 +170,14 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
   ctx.fillStyle = "#5b6670";
   ctx.textAlign = "right";
   ctx.fillText(unit.trim(), L - 6, 11); // satuan sumbu Y
-  for (let i = 0; i <= 4; i++) {
-    const v = lo + ((hi - lo) * i) / 4;
+  for (let i = 0; i <= bagi; i++) {
+    const v = lo + ((hi - lo) * i) / bagi;
     const y = Y(v);
     ctx.beginPath();
     ctx.moveTo(L, y);
     ctx.lineTo(W - R, y);
     ctx.stroke();
-    ctx.fillText(v.toFixed(decimals), L - 6, y + 4);
+    ctx.fillText(v.toFixed(desimalSkala((hi - lo) / bagi)), L - 6, y + 4);
   }
   ctx.textAlign = "center";
   for (let i = 0; i <= 4; i++) {
