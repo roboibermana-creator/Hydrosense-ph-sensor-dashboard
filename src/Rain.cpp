@@ -7,10 +7,12 @@
 //    tengah malam waktu lokal (butuh jam NTP valid; sebelum itu hanya menghitung).
 //  - Hasil dikirim ke "Hydrosense table" (rain_mm_per_hour, rain_mm_today),
 //    kolom yang sudah dibaca halaman Rain Gauge dashboard. Jalurnya sendiri:
-//    dikirim berkala di mode manual maupun otomatis.
+//    dikirim tiap 10 menit di mode manual maupun otomatis, sejajar jam mulai
+//    siklus (devices.jadwal_mulai; kosong = menit 00, 10, 20, ...).
 #include "Rain.h"
 #include "App.h"
 #include "Logika.h"
+#include "Modes.h"
 #include "SdQueue.h"
 #include <Preferences.h>
 #include <time.h>
@@ -82,7 +84,9 @@ static void rainKirim() {
   }
 }
 
-static void perbarui(unsigned long &kirimBerikutnya) {
+static const unsigned long RAIN_KIRIM_S = 600; // jeda kirim ke server
+
+static void perbarui(unsigned long &slotTerkirim) {
   uint32_t total;
   portENTER_CRITICAL(&rainMux);
   total = tipsTotal;
@@ -109,7 +113,7 @@ static void perbarui(unsigned long &kirimBerikutnya) {
   emberIdx = (emberIdx + 1) % EMBER;
   tipsHariIni += delta;
 
-  uint32_t tipsJam = hitungUlang();
+  hitungUlang();
 
   if (delta > 0 || hariBerganti)
     simpanNvs();
@@ -117,20 +121,25 @@ static void perbarui(unsigned long &kirimBerikutnya) {
     Serial.printf("[RAIN] +%u ketukan | %.1f mm/jam | hari ini %.1f mm\n",
                   (unsigned)delta, mmJam, mmHari);
 
-  // Kirim tiap menit selagi hujan (ada ketukan dalam 1 jam), tiap 5 menit kalau kering.
-  if (millis() < kirimBerikutnya)
+  // Satu kiriman per slot 10 menit. Hujan di sela slot tidak hilang: totalnya
+  // akumulatif. Offline saat slot tiba -> dikirim begitu online lagi.
+  unsigned long slot =
+      now > EPOCH_VALID_MIN
+          ? nomorSlot((unsigned long)now + RAIN_TZ_OFFSET_S,
+                      jadwalMulaiDetik > 0 ? jadwalMulaiDetik : 0, RAIN_KIRIM_S)
+          : millis() / (RAIN_KIRIM_S * 1000UL) + 1; // jam belum valid
+  if (slot == slotTerkirim || !internetSiap())
     return;
-  kirimBerikutnya = millis() + (tipsJam > 0 ? 60000UL : 300000UL);
-  if (internetSiap())
-    rainKirim();
+  slotTerkirim = slot;
+  rainKirim();
 }
 
 static void taskRain(void *) {
-  unsigned long kirimBerikutnya = 0;
+  unsigned long slotTerkirim = 0;
   TickType_t terakhir = xTaskGetTickCount();
   for (;;) {
     vTaskDelayUntil(&terakhir, pdMS_TO_TICKS(60000));
-    perbarui(kirimBerikutnya);
+    perbarui(slotTerkirim);
   }
 }
 
