@@ -136,7 +136,8 @@ void handleModeManual() {
       Serial.println(F("\n[MODE] Mode OTOMATIS terdeteksi dari web -> kembali "
                        "ke siklus otomatis."));
       modeOtomatis = true;
-      siklusPertama = true; // dipindah ke otomatis dari web = siklus langsung mulai
+      siklusPertama = true; // tanpa jam mulai: siklus langsung mulai
+      slotTerakhir = 0;     // dengan jam mulai: tunggu slot berikutnya
       state = STATE_A_BACA_MODE;
       return;
     }

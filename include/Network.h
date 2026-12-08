@@ -110,6 +110,8 @@ bool kirimHeartbeatKeSupabase(const char *mode, const char *fase,
 // Kirim satu payload JSON ke tabel pembacaan sensor. kodeHttp = kode HTTP
 // (atau -1 kalau WiFi mati). Dipakai antrean SD (SdQueue.cpp).
 bool kirimPayloadMentah(const String &payload, int &kodeHttp);
+// Satu baris ke tabel pump_log (RiwayatPompa.cpp).
+bool kirimRiwayatPompaKeSupabase(const String &payload, int &kodeHttp);
 
 // Alat Modbus dari web (tabel modbus_cmd): baca/tulis register sensor langsung
 // dari dashboard, seperti Modbus Poll tapi lewat ESP32. Perintah 'tulis' hanya
@@ -140,6 +142,7 @@ struct JadwalOtomatis {
   int stabilDetik;     // tunggu stabil sebelum baca sensor di siklus otomatis
   int sampelMs;        // jeda antar sampel selama jendela baca (ms)
   int trimPersen;      // % data dibuang di tiap sisi (trimmed mean)
+  long mulaiDetik;     // jam mulai siklus (detik sejak tengah malam); -1 = tidak diisi
 };
 JadwalOtomatis bacaJadwalOtomatisDariSupabase();
 // devices.min_air_cm & max_air_cm (batas tinggi air kolam dari dashboard); ada* = kolom berisi angka.

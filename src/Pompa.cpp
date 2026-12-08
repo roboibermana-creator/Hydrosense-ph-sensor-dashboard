@@ -1,5 +1,6 @@
 #include "Pompa.h"
 #include "Config.h" // Untuk mengambil PUMP_PIN dari Config.h
+#include "RiwayatPompa.h"
 
 // ============================================================
 // PIN
@@ -38,11 +39,15 @@ void pumpON() {
   // Tidak memakai tinggi air dari sensor level sama sekali.
   if (digitalRead(PIN_FLOAT_SWITCH) == HIGH) {
     digitalWrite(PUMP_RELAY_PIN, RELAY_OFF);
+    if (pumpState)
+      riwayatPompaMati(true);
     pumpState = false;
     Serial.println("[POMPA] ON ditolak: float switch HIGH -> pompa dikunci OFF");
     return;
   }
   digitalWrite(PUMP_RELAY_PIN, RELAY_ON);
+  if (!pumpState)
+    riwayatPompaNyala();
   pumpState = true;
 
   Serial.println();
@@ -57,6 +62,8 @@ void pumpON() {
 // ============================================================
 void pumpOFF() {
   digitalWrite(PUMP_RELAY_PIN, RELAY_OFF);
+  if (pumpState)
+    riwayatPompaMati(digitalRead(PIN_FLOAT_SWITCH) == HIGH);
   pumpState = false;
 
   Serial.println();

@@ -10,6 +10,7 @@
 #include "SdQueue.h"
 #include "Kolam.h"
 #include "Rain.h"
+#include "RiwayatPompa.h"
 
 // ---------------- Kontrol: state machine utama ----------------
 static void langkahKontrol() {
@@ -129,7 +130,6 @@ static void taskLoggingManual(void *) {
     hasil = bacaProsesPH();
     tss = bacaRataRataTSS(3, &tssRaw);
     xSemaphoreGive(modbusMutex);
-    rainKirim(); // hujan ikut dikirim walau sensor pH/TSS diam
 
     // Kedua sensor diam -> jangan kirim angka 0 palsu ke dashboard.
     if (!hasil.valid && tssRaw == 0.0f) {
@@ -176,6 +176,7 @@ static void taskHeartbeat(void *) {
     vTaskDelay(pdMS_TO_TICKS(intervalJalur(5000, 10000, 30000)));
     if (!internetSiap())
       continue;
+    riwayatPompaKirim();
     if (!modeOtomatis) {
       kirimHeartbeatKeSupabase("manual", "manual", -1, pumpState,
                                valveTerbuka(), bacaFloatSwitch());
@@ -202,6 +203,8 @@ static void taskHeartbeat(void *) {
         break;
       }
       sisa = -1; // jeda baru dihitung setelah siklus selesai
+    } else if (jadwalJamAktif()) {
+      sisa = jadwalSisaDetik();
     } else if (!siklusPertama) {
       unsigned long lewat = millis() - waktuSiklusMulai;
       sisa = lewat >= jedaSiklusMs ? 0 : (long)((jedaSiklusMs - lewat) / 1000UL);
@@ -218,6 +221,7 @@ static void taskHeartbeat(void *) {
 
 void mulaiSemuaTask() {
   modbusMutex = xSemaphoreCreateMutex();
+  riwayatPompaMulai();
   sdQueueMulai(); // antrean data offline di SD card
   rainMulai();    // rain gauge tipping bucket (GPIO4)
   gsmMulai();     // modem SIM7600: data seluler (no-op bila PAKAI_GSM 0)

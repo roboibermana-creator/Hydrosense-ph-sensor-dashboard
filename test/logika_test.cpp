@@ -81,3 +81,29 @@ static_assert(ketukanHujanSah(20, 300, 20, 300), "tepat di batas diterima");
 static_assert(ketukanHujanSah(100, 60000, 20, 300), "kontak reed normal diterima");
 static_assert(!ketukanHujanSah(100, 100, 20, 300),
               "ketukan beruntun lebih cepat dari ember bisa bergerak ditolak");
+
+// ---- Jadwal berbasis jam: slot = jam mulai + k x interval, diulang tiap hari ----
+static_assert(detikDariJam("00:00") == 0, "tengah malam");
+static_assert(detikDariJam("10:30") == 37800, "jam 10.30");
+static_assert(detikDariJam("23:59") == 86340, "akhir hari");
+static_assert(detikDariJam("") == -1, "kosong = jadwal jam mati");
+static_assert(detikDariJam("24:00") == -1, "jam di luar rentang");
+static_assert(detikDariJam("10:60") == -1, "menit di luar rentang");
+static_assert(detikDariJam("9:00") == -1, "format harus HH:MM");
+
+// hari ke-20000, jam mulai 10:00, tiap 1 jam
+constexpr unsigned long HARI = 20000UL * 86400UL;
+static_assert(nomorSlot(HARI + 36000, 36000, 3600) == nomorSlot(HARI + 39599, 36000, 3600),
+              "10.00 sampai 10.59 satu slot");
+static_assert(nomorSlot(HARI + 39600, 36000, 3600) != nomorSlot(HARI + 39599, 36000, 3600),
+              "11.00 slot baru");
+static_assert(detikKeSlotBerikut(HARI + 37800, 36000, 3600) == 1800,
+              "aktif jam 10.30 menunggu sampai 11.00");
+static_assert(detikKeSlotBerikut(HARI + 36000, 36000, 3600) == 3600, "tepat di slot");
+// interval 7 jam tidak habis membagi 24 jam: besok kembali ke jam mulai
+static_assert(detikKeSlotBerikut(HARI + 36000 + 86400 - 600, 36000, 25200) == 600,
+              "slot terakhir dipotong di jam mulai hari berikutnya");
+static_assert(nomorSlot(HARI + 36000 + 86400, 36000, 25200) !=
+                  nomorSlot(HARI + 36000 + 86400 - 1, 36000, 25200),
+              "jam mulai hari berikutnya = slot baru");
+static_assert(detikKeSlotBerikut(HARI + 3600, 36000, 3600) == 3600, "sebelum jam mulai tetap per jam");

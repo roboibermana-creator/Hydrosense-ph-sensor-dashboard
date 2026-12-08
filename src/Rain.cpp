@@ -6,12 +6,11 @@
 //  - Total hari ini disimpan di NVS (bertahan saat reboot) dan di-nol-kan pada
 //    tengah malam waktu lokal (butuh jam NTP valid; sebelum itu hanya menghitung).
 //  - Hasil dikirim ke "Hydrosense table" (rain_mm_per_hour, rain_mm_today),
-//    kolom yang sudah dibaca halaman Rain Gauge dashboard. Mode otomatis: berkala.
-//    Mode manual: hanya saat BACA SENSOR (rainKirim); ketukan tetap dihitung terus.
+//    kolom yang sudah dibaca halaman Rain Gauge dashboard. Jalurnya sendiri:
+//    dikirim berkala di mode manual maupun otomatis.
 #include "Rain.h"
 #include "App.h"
 #include "Logika.h"
-#include "Modes.h"
 #include "SdQueue.h"
 #include <Preferences.h>
 #include <time.h>
@@ -73,7 +72,7 @@ static uint32_t hitungUlang() {
   return tipsJam;
 }
 
-void rainKirim() {
+static void rainKirim() {
   String payload = "{\"rain_mm_per_hour\":" + String(mmJam, 1) +
                    ",\"rain_mm_today\":" + String(mmHari, 1) + "}";
   int kode = -1;
@@ -119,7 +118,7 @@ static void perbarui(unsigned long &kirimBerikutnya) {
                   (unsigned)delta, mmJam, mmHari);
 
   // Kirim tiap menit selagi hujan (ada ketukan dalam 1 jam), tiap 5 menit kalau kering.
-  if (!modeOtomatis || millis() < kirimBerikutnya)
+  if (millis() < kirimBerikutnya)
     return;
   kirimBerikutnya = millis() + (tipsJam > 0 ? 60000UL : 300000UL);
   if (internetSiap())

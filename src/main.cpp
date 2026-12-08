@@ -66,6 +66,8 @@ unsigned long pompaMaksMs = 5UL * 60UL * 1000UL;
 unsigned long valveMaksMs = 5UL * 60UL * 1000UL;
 unsigned long waktuSiklusMulai = 0;
 bool siklusPertama = false; // boot: siklus baru mulai setelah satu jeda penuh
+long jadwalMulaiDetik = -1; // devices.jadwal_mulai; -1 = jadwal jeda biasa
+unsigned long slotTerakhir = 0; // 0 = tunggu slot berikutnya
 unsigned long timerKurasMulai = 0;
 unsigned long intervalBacaSensorMs = 15UL * 1000UL;
 unsigned long intervalSampelMs = 1000UL;

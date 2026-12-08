@@ -2,9 +2,12 @@
 //   Baca Level -> Isi Chamber -> Tunggu Tenang -> Ukur pH & TSS -> Validasi?
 //   -> Kirim Data -> (lane Kuras, ModeKuras.cpp)
 #include "Kolam.h"
+#include "Logika.h"
 #include "Modes.h"
+#include "RiwayatPompa.h"
 #include "Sensor.h"
 #include "TSS_Sensor.h"
+#include <time.h>
 
 extern TSS_Sensor tssSensor;
 
@@ -35,6 +38,26 @@ bool kurasAwalSiklus = false;          // true: sedang membuang sampel lama di a
 bool kurasAwalSelesai = false;         // true: pembuangan awal selesai, lanjut isi chamber
 bool valveSudahDiperintahTutup = false; // valve baru ditutup, motor masih bergerak
 unsigned long valveTutupSelesai = 0;   // millis() motor valve selesai menutup
+
+// ---- Jadwal berbasis jam: siklus mulai tepat di jam mulai + k x jeda ----
+bool jadwalJamAktif() { return jadwalMulaiDetik >= 0 && time(nullptr) > 1700000000; }
+
+static unsigned long waktuLokal() { return (unsigned long)time(nullptr) + ZONA_WAKTU_S; }
+
+static unsigned long slotSekarang() {
+  return nomorSlot(waktuLokal(), jadwalMulaiDetik, jedaSiklusMs / 1000UL);
+}
+
+static void jadwalTandaiSlot() {
+  if (jadwalJamAktif())
+    slotTerakhir = slotSekarang();
+}
+
+long jadwalSisaDetik() {
+  if (slotTerakhir != 0 && slotSekarang() != slotTerakhir)
+    return 0; // slot sudah tiba (mis. ditahan karena air kolam kering)
+  return (long)detikKeSlotBerikut(waktuLokal(), jadwalMulaiDetik, jedaSiklusMs / 1000UL);
+}
 
 void resetSiklusOtomatis() {
   kurasAwalSiklus = false;
@@ -71,8 +94,18 @@ void handleModeOtomatis() {
       state = STATE_A_CEK_STOP;
       break;
     }
-    bool waktunya =
-        siklusPertama || (millis() - waktuSiklusMulai >= jedaSiklusMs);
+    // Jadwal jam: boot / baru masuk otomatis / jadwal diubah (slotTerakhir 0) menunggu
+    // slot berikutnya. Tanpa jam mulai: perilaku lama (jeda sejak siklus selesai).
+    bool waktunya;
+    if (kurasAwalSelesai) {
+      waktunya = true; // pembuangan awal sudah jalan: teruskan siklusnya
+    } else if (jadwalJamAktif()) {
+      if (slotTerakhir == 0)
+        slotTerakhir = slotSekarang();
+      waktunya = slotSekarang() != slotTerakhir;
+    } else {
+      waktunya = siklusPertama || (millis() - waktuSiklusMulai >= jedaSiklusMs);
+    }
     if (!waktunya) {
       // Belum waktunya: putar lagi lewat cek stop/mode (supaya perintah
       // berhenti & perpindahan mode dari web tetap terbaca), tapi jangan
@@ -118,6 +151,7 @@ void handleModeOtomatis() {
     kurasAwalSelesai = false;
 
     siklusPertama = false;
+    jadwalTandaiSlot();
     Serial.printf("\n[JADWAL] Mulai siklus otomatis (jeda %lu dtk, pompa maks "
                   "%lu dtk, valve maks %lu dtk)\n",
                   jedaSiklusMs / 1000UL, pompaMaksMs / 1000UL,
@@ -149,12 +183,14 @@ void handleModeOtomatis() {
     } else if (timeout) {
       // Pompa sudah jalan sepanjang batas waktu tapi float switch tidak pernah HIGH:
       // air tidak ada / pompa rusak. Hentikan, pasang alarm, siklus berikutnya ditahan.
+      riwayatPompaWaktuHabis();
       pompaOff();
-      kolamAlarmSet("ALARM: air tidak ada / pompa rusak (float switch tidak "
-                    "penuh) - siklus otomatis dihentikan");
+      kolamAlarmSet("ALARM: pompa/relay bermasalah (float switch tidak "
+                    "penuh) - cek ke lokasi");
       tampilkanError(kolamAlarmTeks());
       kirimStatusErrorKeAPI(0);
       waktuSiklusMulai = millis();
+      jadwalTandaiSlot();
       kurasAwalSelesai = false; // siklus berikutnya wajib buang dulu
       state = STATE_A_CEK_STOP;
     }
@@ -294,6 +330,7 @@ void handleModeOtomatis() {
     }
     kurasAwalSelesai = false; // siklus berikutnya wajib buang sampel ini dulu
     waktuSiklusMulai = millis();
+    jadwalTandaiSlot(); // slot yang terlewat selama siklus tidak dikejar
     state = STATE_A_CEK_STOP;
     break;
   }

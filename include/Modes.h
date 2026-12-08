@@ -39,6 +39,11 @@ extern unsigned long pompaMaksMs;    // batas waktu pompa isi chamber
 extern unsigned long valveMaksMs;    // batas waktu valve buang
 extern unsigned long waktuSiklusMulai;
 extern bool siklusPertama;           // true = belum ada siklus sejak boot
+// Jadwal berbasis jam (ModeOtomatis.cpp): aktif bila jam mulai diisi dan jam alat valid.
+extern long jadwalMulaiDetik;        // detik sejak tengah malam; -1 = mati
+extern unsigned long slotTerakhir;   // slot yang sudah dipakai; 0 = tunggu slot berikutnya
+bool jadwalJamAktif();
+long jadwalSisaDetik();              // detik ke awal siklus berikutnya
 extern unsigned long timerKurasMulai;
 extern unsigned long intervalSampelMs; // jeda antar sampel di jendela baca
 extern int trimPersen;                 // % dibuang tiap sisi (trimmed mean)

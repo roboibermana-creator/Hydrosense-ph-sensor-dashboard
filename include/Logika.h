@@ -66,3 +66,28 @@ constexpr bool ketukanHujanSah(unsigned long lamaLowMs, unsigned long sejakKetuk
                                unsigned long minLowMs, unsigned long jedaMs) {
   return lamaLowMs >= minLowMs && sejakKetukanMs >= jedaMs;
 }
+
+// ---------------- Jadwal siklus berbasis jam ----------------
+// Teks "HH:MM" -> detik sejak tengah malam; -1 bila kosong / tidak sah.
+constexpr bool digitJam(char c) { return c >= '0' && c <= '9'; }
+constexpr long detikJamMenit(long jam, long menit) {
+  return jam < 24 && menit < 60 ? jam * 3600 + menit * 60 : -1;
+}
+constexpr long detikDariJam(const char *s) {
+  return digitJam(s[0]) && digitJam(s[1]) && s[2] == ':' && digitJam(s[3]) && digitJam(s[4])
+             ? detikJamMenit((s[0] - '0') * 10 + (s[1] - '0'), (s[3] - '0') * 10 + (s[4] - '0'))
+             : -1;
+}
+
+// Slot = jam mulai + k x interval; hitungan diulang tiap hari mulai jam mulai.
+// epochLokal = epoch + offset zona, mulai = detik sejak tengah malam, interval >= 10.
+constexpr unsigned long nomorSlot(unsigned long epochLokal, unsigned long mulai,
+                                  unsigned long interval) {
+  return (epochLokal - mulai) / 86400UL * 100000UL + (epochLokal - mulai) % 86400UL / interval;
+}
+constexpr unsigned long terkecil(unsigned long a, unsigned long b) { return a < b ? a : b; }
+constexpr unsigned long detikKeSlotBerikut(unsigned long epochLokal, unsigned long mulai,
+                                           unsigned long interval) {
+  return terkecil(interval - (epochLokal - mulai) % 86400UL % interval,
+                  86400UL - (epochLokal - mulai) % 86400UL);
+}

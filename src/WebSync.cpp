@@ -302,7 +302,8 @@ void cekJadwalOtomatisDariWeb() {
   int trim = constrain(j.trimPersen, 0, 40);
   if (jeda != jedaSiklusMs || pompa != pompaMaksMs || valve != valveMaksMs ||
       bacaSensor != intervalBacaSensorMs || stabil != stabilMs ||
-      sampel != intervalSampelMs || trim != trimPersen) {
+      sampel != intervalSampelMs || trim != trimPersen ||
+      j.mulaiDetik != jadwalMulaiDetik) {
     jedaSiklusMs = jeda;
     pompaMaksMs = pompa;
     valveMaksMs = valve;
@@ -310,6 +311,8 @@ void cekJadwalOtomatisDariWeb() {
     stabilMs = stabil;
     intervalSampelMs = sampel;
     trimPersen = trim;
+    jadwalMulaiDetik = j.mulaiDetik;
+    slotTerakhir = 0; // jadwal jam: tunggu slot berikutnya dari jadwal baru
     // Jadwal disimpan dari web saat mode otomatis & tidak sedang siklus ->
     // langsung mulai siklus (bukan pengambilan pertama setelah boot).
     bool siklusJalan = state != STATE_AUTO_BACA_LEVEL &&
@@ -321,6 +324,9 @@ void cekJadwalOtomatisDariWeb() {
                   "stabil %lu dtk, sampel tiap %lu ms, trim %d%%\n",
                   jeda / 1000UL, pompa / 1000UL, valve / 1000UL,
                   bacaSensor / 1000UL, stabil / 1000UL, sampel, trim);
+    if (jadwalMulaiDetik >= 0)
+      Serial.printf("[JADWAL] Jam mulai %02ld:%02ld WITA\n", jadwalMulaiDetik / 3600,
+                    jadwalMulaiDetik % 3600 / 60);
   }
 }
 

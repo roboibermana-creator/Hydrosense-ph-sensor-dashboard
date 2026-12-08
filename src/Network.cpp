@@ -1,4 +1,5 @@
 ﻿#include "Network.h"
+#include "Logika.h"
 #include "HttpKlien.h"
 #include "Level_Sensor.h"
 #include "SdQueue.h"
@@ -358,13 +359,13 @@ bool kirimDataKeAPI(HasilPH hasilPh, float tss) {
   return sdQueueTambah(payload);
 }
 
-bool kirimPayloadMentah(const String &payload, int &kodeHttp) {
+static bool postKeTabel(const char *tabel, const String &payload, int &kodeHttp) {
   kodeHttp = -1;
   if (!jaringanSiap())
     return false;
 
   HttpKlien http;
-  String url = String(SUPABASE_URL) + "/rest/v1/" + TABLE_READINGS;
+  String url = String(SUPABASE_URL) + "/rest/v1/" + tabel;
   http.begin(url);
   konfigurasiTimeoutHttp(http);
   http.addHeader("apikey", SUPABASE_API_KEY);
@@ -375,6 +376,14 @@ bool kirimPayloadMentah(const String &payload, int &kodeHttp) {
   kodeHttp = http.POST(payload);
   http.end();
   return (kodeHttp == 200 || kodeHttp == 201);
+}
+
+bool kirimPayloadMentah(const String &payload, int &kodeHttp) {
+  return postKeTabel(TABLE_READINGS, payload, kodeHttp);
+}
+
+bool kirimRiwayatPompaKeSupabase(const String &payload, int &kodeHttp) {
+  return postKeTabel("pump_log", payload, kodeHttp);
 }
 
 bool kirimLevelKeAPI(float levelPercent, float distanceCm) {
@@ -718,6 +727,7 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
   hasil.stabilDetik = 10;
   hasil.sampelMs = 1000;
   hasil.trimPersen = 15;
+  hasil.mulaiDetik = -1;
 
   if (!internetSiap())
     return hasil;
@@ -728,15 +738,25 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
                "pompa_detik,valve_detik,baca_sensor_detik,stabil_detik,"
                "sampel_ms,trim_persen&name=eq." +
                String(DEVICE_ID) + "&limit=1";
-  http.begin(url);
+  String urlJam = url;
+  urlJam.replace("trim_persen&", "trim_persen,jadwal_mulai&");
+  http.begin(urlJam);
   konfigurasiTimeoutHttp(http);
   http.addHeader("apikey", SUPABASE_API_KEY);
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
 
   int kodeHttp = http.GET();
+  if (kodeHttp == 400) { // migrasi 0018 belum dijalankan: ambil tanpa jadwal_mulai
+    http.end();
+    http.begin(url);
+    konfigurasiTimeoutHttp(http);
+    http.addHeader("apikey", SUPABASE_API_KEY);
+    http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
+    kodeHttp = http.GET();
+  }
   if (kodeHttp == 200) {
     String respon = http.getString();
-    StaticJsonDocument<384> doc;
+    StaticJsonDocument<512> doc;
     DeserializationError err = deserializeJson(doc, respon);
     if (!err && doc.is<JsonArray>() && doc.size() > 0) {
       JsonObject baris = doc[0];
@@ -747,6 +767,7 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
       hasil.stabilDetik = baris["stabil_detik"] | 10;
       hasil.sampelMs = baris["sampel_ms"] | 1000;
       hasil.trimPersen = baris["trim_persen"] | 15;
+      hasil.mulaiDetik = detikDariJam(baris["jadwal_mulai"] | "");
       hasil.ok = hasil.intervalDetik > 0 && hasil.pompaDetik > 0 &&
                  hasil.valveDetik > 0;
     }
