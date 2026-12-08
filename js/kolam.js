@@ -3,8 +3,8 @@
 //   - pompa sedang menyala
 //   - peringatan pompa/relay bermasalah (fase berawalan "ALARM", diisi firmware saat batas waktu
 //     pompa habis tetapi float switch tidak penuh)
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261208d";
-import { alatSegar } from "./alat-status.js?v=20261208d";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208e";
+import { alatSegar } from "./alat-status.js?v=20261208e";
 
 const POLL_MS = 5000;
 

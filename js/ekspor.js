@@ -1,7 +1,7 @@
 // Ekspor data pH + TSS ke Excel (.xlsx) untuk rentang tanggal pilihan.
 // Tanggal dibaca dalam WITA (UTC+8, sama dengan jam di dashboard). Pustaka SheetJS dimuat
 // hanya saat tombol Unduh ditekan, jadi tidak memperlambat halaman.
-import { supabase, el, numeric } from "./core.js?v=20261208d";
+import { supabase, el, numeric } from "./core.js?v=20261208e";
 
 const TABEL = "Hydrosense table";
 const ZONA = "Asia/Makassar"; // WITA

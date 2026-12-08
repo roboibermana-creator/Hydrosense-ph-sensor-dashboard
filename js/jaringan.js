@@ -6,7 +6,7 @@
 //    Alat membandingkan nilainya antar-heartbeat: berubah = dashboard dipakai -> poller wizard,
 //    jadwal, dan OTA dipercepat; diam -> diperlambat (hemat kuota GSM).
 //  Kolom dibuat oleh migrasi 0017 (supabase/migrations/0017_jaringan_gsm.sql).
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261208d";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208e";
 
 const HALAMAN_AKTIF = ["page-kalibrasi", "page-control-valve"];
 const PING_MS = 45000;

@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#1f292a" />
     <title>HydroSense — IoT Monitor</title>
     <link rel="icon" href="gambarpixel/logo-hydrosense.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=20261208d" />
-    <link rel="stylesheet" href="layout.css?v=20261208d" />
+    <link rel="stylesheet" href="style.css?v=20261208e" />
+    <link rel="stylesheet" href="layout.css?v=20261208e" />
     <link rel="stylesheet" href="theme-industrial.css?v=20261101d" />
-    <link rel="stylesheet" href="theme-hmi.css?v=20261208d" />
+    <link rel="stylesheet" href="theme-hmi.css?v=20261208e" />
     <link rel="stylesheet" href="edit-layout.css?v=20261105b" />
     <link rel="stylesheet" href="access.css?v=20261106a" />
   </head>
@@ -159,6 +159,7 @@
                 </div>
                 <span class="hmi-pill" id="phPill">--</span>
               </div>
+              <div class="kpi-jam">Terakhir <b id="phStatusSummaryText">-</b></div>
               <div class="kpi-val">
                 <b id="phNowSummary">-</b><span>pH</span>
               </div>
@@ -167,12 +168,11 @@
                 <b id="voltNowSummary">-</b>
               </div>
               <div class="kpi-bar">
-                <div class="band" style="left: 42.86%; width: 21.43%"></div>
+                <div class="band" id="phBand" style="left: 42.86%; width: 21.43%"></div>
                 <div class="mark" id="phMark" hidden></div>
               </div>
-              <div class="kpi-scale"><span>0</span><span>baku mutu 6 – 9</span><span>14</span></div>
+              <div class="kpi-scale"><span>0</span><span id="phScaleText">baku mutu 6 – 9</span><span>14</span></div>
               <div class="kpi-foot">
-                Status <b id="phStatusSummaryText">-</b>
                 <span>Rata-rata <b id="avgPhSummary">--</b></span>
               </div>
             </section>
@@ -191,6 +191,7 @@
                 </div>
                 <span class="hmi-pill" id="tssPill">--</span>
               </div>
+              <div class="kpi-jam">Terakhir <b id="tssStatusSummaryText">-</b></div>
               <div class="kpi-val">
                 <b id="tssNowSummary">-</b><span>mg/L</span>
               </div>
@@ -203,10 +204,9 @@
                 <div class="mark limit" style="left: 100%"></div>
               </div>
               <div class="kpi-scale">
-                <span>0</span><span id="tssScaleText">batas 200 mg/L</span><span>200</span>
+                <span>0</span><span id="tssScaleText">batas 200 mg/L</span><span id="tssScaleMax">200</span>
               </div>
               <div class="kpi-foot">
-                Status <b id="tssStatusSummaryText">-</b>
                 <span>Rata-rata <b id="avgTssSummary">--</b></span>
               </div>
             </section>
@@ -222,6 +222,7 @@
                 </div>
                 <span class="hmi-pill" id="wlPill">--</span>
               </div>
+              <div class="kpi-jam">Terakhir <b id="wlStatusSummaryText">-</b></div>
               <div class="kpi-val">
                 <b id="wlNowSummary">-</b><span>cm</span>
               </div>
@@ -234,7 +235,6 @@
               </div>
               <div class="kpi-scale"><span>0</span><span>tinggi kolam (cm)</span><span id="wlMaxText">500</span></div>
               <div class="kpi-foot">
-                Status <b id="wlStatusSummaryText">-</b>
                 <span>Rata-rata <b id="avgWlSummary">--</b></span>
               </div>
             </section>
@@ -251,6 +251,7 @@
                 </div>
                 <span class="hmi-pill" id="rainPill">--</span>
               </div>
+              <div class="kpi-jam">Terakhir <b id="rainLastUpdate">-</b></div>
               <div class="kpi-val">
                 <b id="rainToday">-</b><span>mm hari ini</span>
               </div>
@@ -265,7 +266,6 @@
               <div class="kpi-scale"><span>0</span><span>ringan · sedang · lebat</span><span>20+</span></div>
               <div class="kpi-foot">
                 Status <b id="rainStatusText">Belum ada</b>
-                <span>Update <b id="rainLastUpdate">--:--</b></span>
               </div>
             </section>
 
@@ -306,6 +306,7 @@
                   ><button type="button" data-metric="rain">Hujan</button>
                 </div>
                 <span class="pilih-rentang"></span>
+                <button type="button" class="hmi-btn" id="aturGrafik" data-min-role="operator">Atur grafik</button>
                 <button type="button" class="hmi-btn" id="eksporBuka" title="Unduh data pH dan TSS ke Excel">Ekspor Excel</button>
               </div>
               <div class="hmi-chart">
@@ -458,6 +459,7 @@
                 id="teleChart"
                 aria-label="Grafik riwayat telemetri pH"
               ></canvas>
+              <span class="axis y-satuan">pH</span>
               <div class="chart-line" aria-hidden="true"></div>
               <span class="axis y-top" id="chartMax">7.20</span
               ><span class="axis y-mid" id="chartMid">6.85</span
@@ -549,6 +551,7 @@
                 id="tssChart"
                 aria-label="Grafik riwayat telemetri TSS"
               ></canvas>
+              <span class="axis y-satuan">mg/L</span>
               <div class="chart-line" aria-hidden="true"></div>
               <span class="axis y-top">100</span
               ><span class="axis y-mid">50</span
@@ -625,6 +628,7 @@
                 id="wlChart"
                 aria-label="Grafik riwayat telemetri Level"
               ></canvas>
+              <span class="axis y-satuan">cm</span>
               <div class="chart-line" aria-hidden="true"></div>
               <span class="axis y-top">100</span
               ><span class="axis y-mid">50</span
@@ -1464,6 +1468,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="js/main.js?v=20261208d"></script>
+    <script type="module" src="js/main.js?v=20261208e"></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 // Grafik garis sederhana + tooltip nilai saat kursor / jari di atas grafik.
-import { formatTime } from "./core.js?v=20261208d";
+import { formatTime } from "./core.js?v=20261208e";
 
 const hoverState = new WeakMap(); // canvas -> { pts, decimals, unit }
 
@@ -107,7 +107,7 @@ export function smoothPath(ctx, pts, moveFirst = true) {
  * Gambar grafik garis dengan sumbu bernilai pada canvas, lalu kembalikan titiknya.
  * rows = [{ t (ms), v }] urut waktu naik.
  */
-export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = true } = {}) {
+export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = true, yMin, yMax } = {}) {
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.floor(rect.width * ratio));
@@ -129,7 +129,7 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
 
   const L = 46;
   const R = 16;
-  const T = 14;
+  const T = 26;
   const B = 28;
   const vals = rows.map((r) => r.v);
   let lo = Math.min(...vals);
@@ -137,6 +137,9 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
   const pad = Math.max((hi - lo) * 0.15, 0.5);
   lo = minZero ? 0 : lo - pad;
   hi = hi + pad;
+  lo = yMin ?? lo;
+  hi = yMax ?? hi;
+  if (hi <= lo) hi = lo + 1;
   const t0 = rows[0].t;
   const t1 = rows[rows.length - 1].t;
   const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
@@ -147,6 +150,7 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
   ctx.lineWidth = 1;
   ctx.fillStyle = "#5b6670";
   ctx.textAlign = "right";
+  ctx.fillText(unit.trim(), L - 6, 11); // satuan sumbu Y
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hi - lo) * i) / 4;
     const y = Y(v);
@@ -167,6 +171,10 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
     ctx.fillText(formatTime(t).slice(0, 5), x, H - 8);
   }
 
+  ctx.save(); // titik di luar rentang sumbu dipotong
+  ctx.beginPath();
+  ctx.rect(L - 6, T - 6, W - L - R + 12, H - T - B + 12);
+  ctx.clip();
   const path = () => {
     ctx.beginPath();
     smoothPath(ctx, rows.map((r) => ({ x: X(r.t), y: Y(r.v) })));
@@ -190,6 +198,7 @@ export function drawSeries(canvas, rows, { decimals = 1, unit = "", minZero = tr
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#fff";
   ctx.stroke();
+  ctx.restore();
 
   const pts = rows.map((r) => ({ x: X(r.t), y: Y(r.v), v: r.v, t: r.t }));
   registerHover(canvas, pts, { decimals, unit });

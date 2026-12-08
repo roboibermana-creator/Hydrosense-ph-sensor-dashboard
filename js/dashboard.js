@@ -1,10 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208d";
-import { registerHover, smoothPath } from "./chart.js?v=20261208d";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208e";
+import { registerHover, smoothPath } from "./chart.js?v=20261208e";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208d";
+} from "./range.js?v=20261208e";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208e";
 
 // Rentang sumbu Y TETAP per metrik supaya kurva tidak "bergerigi" karena skala otomatis
 // memperbesar fluktuasi kecil. Hanya melebar bila data benar-benar keluar dari rentang.
@@ -80,16 +81,53 @@ async function getRainHistory() {
 async function muatBatasKolam() {
   const { data, error } = await supabase
     .from("devices")
-    .select("min_air_cm, max_air_cm")
+    .select("*")
     .eq("project", "hydrosense")
     .eq("name", DEVICE_ID)
     .maybeSingle();
   if (!error && data) {
     kolam.max = numeric(data.max_air_cm) ?? 500;
     kolam.min = numeric(data.min_air_cm) ?? 20;
+    muatSetelan(data.batas_grafik);
   }
   SUMBU_TETAP.wl.hi = kolam.max;
+  terapkanBatas();
+}
+
+// Garis batas = pengaturan operator, kalau kosong baku mutu bawaan.
+const BATAS_BAWAAN = { ph: { min: 6, max: 9 }, tss: { max: 200 }, wl: {}, rain: {} };
+function terapkanBatas() {
+  for (const [k, bawaan] of Object.entries(BATAS_BAWAAN)) {
+    HMI_LIMIT[k].min = setelan(k).min ?? bawaan.min;
+    HMI_LIMIT[k].max = setelan(k).max ?? bawaan.max;
+  }
   HMI_LIMIT.wl.min = kolam.min;
+}
+
+// Rentang sumbu Y yang diisi operator menang atas rentang otomatis/bawaan.
+function rentangSumbu(k, lo, hi) {
+  const s = setelan(k);
+  lo = s.yMin ?? lo;
+  hi = s.yMax ?? hi;
+  return [lo, hi > lo ? hi : lo + 1];
+}
+
+// Garis & titik di luar rentang sumbu dipotong di tepi area grafik.
+function potongArea(ctx, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - 6, y - 6, w + 12, h + 12);
+  ctx.clip();
+}
+
+// Jam pembacaan terakhir; kalau bukan hari ini, tanggalnya ikut ditampilkan.
+export function jamData(waktu) {
+  const ms = parseTimestamp(waktu);
+  if (ms === null) return "-";
+  const lengkap = fmtTanggalJam(ms);
+  return lengkap.slice(0, 5) === fmtTanggalJam(Date.now()).slice(0, 5)
+    ? formatTime(ms).slice(0, 5)
+    : lengkap;
 }
 
 function updateLevel(levelEntries) {
@@ -100,7 +138,7 @@ function updateLevel(levelEntries) {
   document.querySelector("#wlStatus").textContent =
     wl === null ? "-" : wl < kolam.min ? "KERING" : "CUKUP";
   document.querySelector("#wlStatusSummaryText").textContent =
-    wl === null ? "-" : "Terakhir " + formatTime(levelEntries.at(-1).timestamp).slice(0, 5);
+    wl === null ? "-" : jamData(levelEntries.at(-1).timestamp);
   document.querySelector("#wlMinText").textContent = kolam.min.toFixed(0);
   document.querySelector("#wlMaxText").textContent = kolam.max.toFixed(0);
   document.querySelector("#wlMinMark").style.left = Math.min(100, (kolam.min / kolam.max) * 100) + "%";
@@ -193,6 +231,7 @@ function paintChart(entries, canvasId) {
     min = low < sumbu.lo ? low - padding : sumbu.lo;
     max = high > sumbu.hi ? high + padding : sumbu.hi;
   }
+  [min, max] = rentangSumbu(SUMBU_PER_KANVAS[canvasId], min, max);
 
   const width = rect.width,
     height = rect.height,
@@ -238,10 +277,12 @@ function paintChart(entries, canvasId) {
       top + ((max - value) / (max - min)) * (height - top - bottom);
     hoverPts.push({ x, y, v: value, t: parseTimestamp(entry.timestamp) });
   });
+  potongArea(ctx, left, top, width - left - right, height - top - bottom);
   ctx.beginPath();
   smoothPath(ctx, hoverPts);
   ctx.lineJoin = "round";
   ctx.stroke();
+  ctx.restore();
   // Tooltip nilai saat kursor di atas grafik (sama seperti grafik Dashboard Utama).
   registerHover(canvas, hoverPts, {
     decimals: desimal,
@@ -311,8 +352,7 @@ function updateLatest(latest, isConnected) {
     document.querySelector("#phNow").textContent = txt;
     document.querySelector("#phStatus").textContent = st;
     document.querySelector("#phNowSummary").textContent = txt;
-    document.querySelector("#phStatusSummaryText").innerHTML =
-      'LIVE <span class="signal" style="margin-left:5px;">&#9679;</span>';
+    document.querySelector("#phStatusSummaryText").textContent = jamData(latest.timestamp);
   } else {
     document.querySelector("#phNow").textContent = "-";
     document.querySelector("#phStatus").textContent = "-";
@@ -337,8 +377,7 @@ function updateLatest(latest, isConnected) {
     document.querySelector("#tssNowSummary").textContent = tss.toFixed(1);
     const tssSt = tss < 50 ? "NORMAL" : "HIGH";
     document.querySelector("#tssStatus").textContent = tssSt;
-    document.querySelector("#tssStatusSummaryText").innerHTML =
-      'LIVE <span class="signal" style="margin-left:5px;">&#9679;</span>';
+    document.querySelector("#tssStatusSummaryText").textContent = jamData(latest.timestamp);
   } else {
     document.querySelector("#tssNow").textContent = "-";
     document.querySelector("#tssNowSummary").textContent = "-";
@@ -521,7 +560,7 @@ export function hmiSetKpi(cardId, pillId, status, text) {
 function hmiStatusPh(v) {
   if (v === null) return ["offline", "NO DATA"];
   if (v < HMI_LIMIT.ph.min || v > HMI_LIMIT.ph.max) return ["alarm", "DI LUAR BAKU MUTU"];
-  if (v < 6.3 || v > 8.7) return ["warn", "WASPADA"];
+  if (v < HMI_LIMIT.ph.min + 0.3 || v > HMI_LIMIT.ph.max - 0.3) return ["warn", "WASPADA"];
   return ["ok", "NORMAL"];
 }
 function hmiStatusTss(v) {
@@ -559,6 +598,13 @@ function updateDashboardHmi(latest, entries, levelEntries, isConnected) {
   hmiSetKpi("kpiTss", "tssPill", tssSt, tssTxt);
   hmiSetKpi("kpiWl", "wlPill", wlSt, wlTxt);
 
+  const { min: phMin, max: phMax } = HMI_LIMIT.ph;
+  const band = document.getElementById("phBand");
+  band.style.left = (phMin / 14) * 100 + "%";
+  band.style.width = ((phMax - phMin) / 14) * 100 + "%";
+  document.getElementById("phScaleText").textContent = `baku mutu ${phMin} – ${phMax}`;
+  document.getElementById("tssScaleMax").textContent = HMI_LIMIT.tss.max;
+
   const phMark = document.getElementById("phMark");
   if (phMark) {
     phMark.hidden = ph === null;
@@ -569,7 +615,7 @@ function updateDashboardHmi(latest, entries, levelEntries, isConnected) {
     const pct = tss === null ? 0 : Math.min(100, (tss / HMI_LIMIT.tss.max) * 100);
     tssFill.style.width = pct + "%";
     document.getElementById("tssScaleText").textContent =
-      tss === null ? "batas 200 mg/L" : `${pct.toFixed(0)}% dari batas 200 mg/L`;
+      tss === null ? `batas ${HMI_LIMIT.tss.max} mg/L` : `${pct.toFixed(0)}% dari batas ${HMI_LIMIT.tss.max} mg/L`;
   }
   const wlFill = document.getElementById("wlFill");
   if (wlFill) wlFill.style.width = (wl === null ? 0 : Math.min(100, (wl / kolam.max) * 100)) + "%";
@@ -589,10 +635,10 @@ function hmiRenderAlarms(s) {
   if (!s.isConnected)
     items.push(["alarm", "Tidak ada data baru dari ESP32",
       s.lastMs ? "Data terakhir " + formatTime(s.lastMs) + " WITA" : "Belum pernah menerima data"]);
-  if (s.phSt === "alarm") items.push(["alarm", `pH di luar baku mutu (${s.ph.toFixed(2)})`, "Batas 6.0 – 9.0"]);
-  else if (s.phSt === "warn") items.push(["warn", `pH mendekati batas (${s.ph.toFixed(2)})`, "Batas 6.0 – 9.0"]);
-  if (s.tssSt === "alarm") items.push(["alarm", `TSS melebihi baku mutu (${s.tss.toFixed(0)} mg/L)`, "Batas 200 mg/L"]);
-  else if (s.tssSt === "warn") items.push(["warn", `TSS mendekati batas (${s.tss.toFixed(0)} mg/L)`, "≥ 80% dari 200 mg/L"]);
+  if (s.phSt === "alarm") items.push(["alarm", `pH di luar baku mutu (${s.ph.toFixed(2)})`, `Batas ${HMI_LIMIT.ph.min} – ${HMI_LIMIT.ph.max}`]);
+  else if (s.phSt === "warn") items.push(["warn", `pH mendekati batas (${s.ph.toFixed(2)})`, `Batas ${HMI_LIMIT.ph.min} – ${HMI_LIMIT.ph.max}`]);
+  if (s.tssSt === "alarm") items.push(["alarm", `TSS melebihi baku mutu (${s.tss.toFixed(0)} mg/L)`, `Batas ${HMI_LIMIT.tss.max} mg/L`]);
+  else if (s.tssSt === "warn") items.push(["warn", `TSS mendekati batas (${s.tss.toFixed(0)} mg/L)`, `≥ 80% dari ${HMI_LIMIT.tss.max} mg/L`]);
   if (s.wlSt === "alarm")
     items.push(["warn", `Air kolam di bawah batas minimal (${s.wl.toFixed(0)} cm)`, `Batas ${kolam.min.toFixed(0)} cm`]);
 
@@ -676,7 +722,7 @@ function hmiPaintChart() {
   const ctx = canvas.getContext("2d");
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const W = rect.width, H = rect.height;
-  const L = 46, R = 16, T = 14, B = 28;
+  const L = 46, R = 16, T = 26, B = 28;
   ctx.clearRect(0, 0, W, H);
   ctx.font = "11px Consolas, 'Roboto Mono', monospace";
 
@@ -703,16 +749,21 @@ function hmiPaintChart() {
     lo = dMin < sumbu.lo ? Math.max(0, dMin - pad) : sumbu.lo;
     hi = dMax > sumbu.hi ? dMax + pad : sumbu.hi;
   }
+  [lo, hi] = rentangSumbu(m, lo, hi);
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
   const X = (t) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R);
   const Y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
+
+  // satuan sumbu Y
+  ctx.fillStyle = "#5b6670"; ctx.textAlign = "right";
+  ctx.fillText(m === "ph" ? "pH" : lim.unit.trim(), L - 6, 11);
 
   // grid + label sumbu
   ctx.strokeStyle = "#eef0f2"; ctx.lineWidth = 1; ctx.fillStyle = "#5b6670"; ctx.textAlign = "right";
   for (let i = 0; i <= bagi; i++) {
     const v = lo + ((hi - lo) * i) / bagi, y = Y(v);
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    ctx.fillText(v.toFixed(m === "ph" || m === "rain" ? 1 : 0), L - 6, y + 4);
+    ctx.fillText(v.toFixed(m === "ph" || m === "rain" || hi - lo < 10 ? 1 : 0), L - 6, y + 4);
   }
   ctx.textAlign = "center";
   for (let i = 0; i <= 4; i++) {
@@ -722,17 +773,18 @@ function hmiPaintChart() {
   }
 
   // rentang aman + garis batas
+  potongArea(ctx, L, T, W - L - R, H - T - B);
   const yMax = lim.max !== undefined ? Y(lim.max) : T;
   const yMin = lim.min !== undefined ? Y(lim.min) : Y(lo);
   ctx.fillStyle = "rgba(30,125,50,0.06)";
-  if (lim.min !== undefined || lim.max !== undefined) ctx.fillRect(L, yMax, W - L - R, yMin - yMax);
+  if (lim.min !== undefined && lim.max !== undefined) ctx.fillRect(L, yMax, W - L - R, yMin - yMax);
   ctx.setLineDash([6, 4]); ctx.strokeStyle = "#c62828"; ctx.lineWidth = 1.5;
   ctx.fillStyle = "#c62828"; ctx.textAlign = "right"; ctx.font = "10px 'Segoe UI', Roboto, sans-serif";
   [["max", "Batas atas"], ["min", "Batas bawah"]].forEach(([k, name]) => {
     if (lim[k] === undefined) return;
     const y = Y(lim[k]);
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    ctx.fillText(`${name} ${lim[k]}`, W - R - 4, k === "max" ? y - 5 : y + 13);
+    ctx.fillText(`${name} ${lim[k]}${lim.unit}`, W - R - 4, k === "max" ? y - 5 : y + 13);
   });
   ctx.setLineDash([]);
 
@@ -755,6 +807,7 @@ function hmiPaintChart() {
   const last = pts[pts.length - 1];
   ctx.beginPath(); ctx.arc(X(last.t), Y(last.v), 5, 0, Math.PI * 2);
   ctx.fillStyle = "#0b5cad"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+  ctx.restore();
 
   hmiState.pts = pts.map((p) => ({ x: X(p.t), y: Y(p.v), t: p.t, v: p.v }));
   hmiState.chartBox = { L, R, T, B, W, H };
@@ -911,6 +964,14 @@ function hmiInitDashboard() {
 }
 pasangPemilih();
 onRentangBerubah(refreshDashboard);
+pasangEditorGrafik({
+  minAir: () => kolam.min,
+  onSimpan: () => {
+    terapkanBatas();
+    window.dispatchEvent(new Event("hs:halaman")); // gambar ulang semua grafik
+    refreshDashboard(); // teks kartu & alarm ikut batas baru
+  },
+});
 hmiInitDashboard();
 refreshDashboard();
 setInterval(updateClock, 1000);

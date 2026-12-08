@@ -1,6 +1,6 @@
 // Kartu curah hujan (kolom rain_* di tabel 'Hydrosense table').
-import { supabase, numeric, parseTimestamp, formatTime } from "./core.js?v=20261208d";
-import { hmiSetKpi } from "./dashboard.js?v=20261208d";
+import { supabase, numeric, parseTimestamp } from "./core.js?v=20261208e";
+import { hmiSetKpi, jamData } from "./dashboard.js?v=20261208e";
 
 
 // ---------------- Rain gauge (kolom rain_* di "Hydrosense table") ----------------
@@ -38,7 +38,7 @@ async function refreshRain() {
     set("rainNow", mm.toFixed(1));
     set("rainToday", (numeric(row.rain_mm_today) ?? 0).toFixed(1));
     set("rainStatusText", fresh ? "Online" : "Tidak update");
-    set("rainLastUpdate", formatTime(ms).slice(0, 5));
+    set("rainLastUpdate", jamData(row.timestamp));
     document.getElementById("rainFill").style.width = Math.min(100, (mm / 20) * 100) + "%";
   } catch (e) {
     hmiSetKpi("kpiRain", "rainPill", "offline", "NO DATA");

@@ -884,6 +884,16 @@
 .kpi-foot {
   gap: 8px;
 }
+.kpi-jam { margin-top: 4px; font-size: 11px; color: var(--mint); }
+.kpi-jam b { color: var(--text, #1f2933); }
+.chart-wrap .y-satuan { left: 4px; top: 21px; font-size: 11px; }
+.grafik-dialog h3 { margin: 0 0 10px; }
+.grafik-dialog table { border-collapse: collapse; font-size: 13px; }
+.grafik-dialog th, .grafik-dialog td { padding: 4px 6px; text-align: left; }
+.grafik-dialog input { width: 110px; font: inherit; padding: 4px 6px; }
+.grafik-dialog p { font-size: 12px; margin: 8px 0; }
+.grafik-dialog .r-galat { color: #c62828; min-height: 1em; }
+.grafik-aksi { display: flex; gap: 8px; }
 
 /* Kartu Lokasi Alat (GPS) */
 .hmi-lokasi-card .lokasi-body {

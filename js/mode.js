@@ -3,7 +3,7 @@
 // baru dengan mode yang dipilih, pump_cmd "berhenti" (aman). Pindah dari
 // OTOMATIS ke MANUAL: valve_cmd "tutup" (alat juga menutup valve). Selain itu
 // valve_cmd dibawa dari baris terakhir.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261208d";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261208e";
 
 export function initMode() {
   const CONTROL_TABLE = "device_commands"; // type = "control"
