@@ -42,6 +42,7 @@ I [mm/jam] = R / Δt [jam] = N · h_tip · (60 / Δt [menit])
 
 | Nilai di dashboard | Rumus di firmware |
 |---|---|
+| **Hujan per 10 menit** (`rain_mm_10min`) | ketukan sejak kiriman sebelumnya × `RAIN_MM_PER_TIP`. Dikirim tiap 10 menit, ini yang digambar di grafik Riwayat Hujan |
 | **mm/jam** (`rain_mm_per_hour`) | jumlah ketukan dalam **60 menit terakhir** × `RAIN_MM_PER_TIP` (jendela bergulir, 60 ember per menit) |
 | **Hari ini** (`rain_mm_today`) | ketukan sejak 00:00 WIB × `RAIN_MM_PER_TIP`, disimpan di NVS dan dinolkan tengah malam |
 

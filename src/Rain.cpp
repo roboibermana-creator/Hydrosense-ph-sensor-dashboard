@@ -5,7 +5,8 @@
 //    jendela bergulir 1 jam -> mm/jam) dan ke total hari ini.
 //  - Total hari ini disimpan di NVS (bertahan saat reboot) dan di-nol-kan pada
 //    tengah malam waktu lokal (butuh jam NTP valid; sebelum itu hanya menghitung).
-//  - Hasil dikirim ke "Hydrosense table" (rain_mm_per_hour, rain_mm_today),
+//  - Hasil dikirim ke "Hydrosense table" (rain_mm_10min = hujan dalam 10 menit terakhir,
+//    rain_mm_per_hour, rain_mm_today),
 //    kolom yang sudah dibaca halaman Rain Gauge dashboard. Jalurnya sendiri:
 //    dikirim tiap 10 menit di mode manual maupun otomatis, sejajar jam mulai
 //    siklus (devices.jadwal_mulai; kosong = menit 00, 10, 20, ...).
@@ -50,6 +51,7 @@ static uint32_t hariTersimpan = 0;
 static Preferences rainPrefs;
 static portMUX_TYPE rainMux = portMUX_INITIALIZER_UNLOCKED;
 static float mmJam = 0, mmHari = 0;
+static uint32_t tipsSejakKirim = 0; // ketukan sejak kiriman terakhir = hujan dalam selang 10 menit
 static float mmPerTip = RAIN_MM_PER_TIP; // bisa diubah dari Serial (disimpan di NVS)
 static uint32_t tipsKalibrasiAwal = 0;
 static bool kalibrasiJalan = false;
@@ -76,7 +78,9 @@ static uint32_t hitungUlang() {
 
 // waktu = 0: dicatat saat diterima server; selain itu dipakai sebagai waktu data.
 static void rainKirim(time_t waktu = 0) {
-  String payload = "{\"rain_mm_per_hour\":" + String(mmJam, 1) +
+  uint32_t tipsKirim = tipsSejakKirim;
+  String payload = "{\"rain_mm_10min\":" + String(tipsKirim * mmPerTip, 2) +
+                   ",\"rain_mm_per_hour\":" + String(mmJam, 1) +
                    ",\"rain_mm_today\":" + String(mmHari, 1);
   if (waktu) {
     struct tm t;
@@ -122,6 +126,7 @@ static void perbarui(unsigned long &slotTerkirim) {
   ember[emberIdx] = (uint16_t)min<uint32_t>(delta, 65535);
   emberIdx = (emberIdx + 1) % EMBER;
   tipsHariIni += delta;
+  tipsSejakKirim += delta;
 
   hitungUlang();
 
@@ -131,8 +136,8 @@ static void perbarui(unsigned long &slotTerkirim) {
     Serial.printf("[RAIN] +%u ketukan | %.1f mm/jam | hari ini %.1f mm\n",
                   (unsigned)delta, mmJam, mmHari);
 
-  // Satu kiriman per slot 10 menit. Hujan di sela slot tidak hilang: totalnya
-  // akumulatif. Offline saat slot tiba -> disimpan di SD (tanpa SD: tunggu online).
+  // Satu kiriman per slot 10 menit. rain_mm_10min = hujan sejak kiriman
+  // sebelumnya (selang 10 menit, bukan jendela 1 jam). Offline saat slot tiba -> disimpan di SD (tanpa SD: tunggu online).
   unsigned long slot = slotKirimBerkala();
   if (slot == slotTerkirim || (!internetSiap() && !sdQueueSiap()))
     return;
