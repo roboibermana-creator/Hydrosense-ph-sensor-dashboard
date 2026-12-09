@@ -704,6 +704,33 @@ bool laporkanHasilModbus(long id, bool sukses, const char *hasil,
   return (kodeHttp == 200 || kodeHttp == 204);
 }
 
+long bacaAckAlarmPending(long idTerakhir) {
+  if (!jaringanSiap())
+    return -1;
+  HttpKlien http;
+  String url = String(SUPABASE_URL) +
+               "/rest/v1/device_commands?select=id&type=eq.alarm_ack&status=eq.pending"
+               "&device_id=eq." + String(DEVICE_ID) + "&order=id.desc&limit=1";
+  http.begin(url);
+  konfigurasiTimeoutHttp(http);
+  http.addHeader("apikey", SUPABASE_API_KEY);
+  http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
+  long id = -1;
+  int kodeHttp = http.GET();
+  if (kodeHttp == 200) {
+    StaticJsonDocument<128> doc;
+    if (!deserializeJson(doc, http.getString()) && doc.is<JsonArray>() && doc.size() > 0) {
+      long v = doc[0]["id"] | -1L;
+      if (v > idTerakhir)
+        id = v;
+    }
+  } else {
+    Serial.printf("[SUPABASE] GET device_commands (alarm_ack) gagal, HTTP %d\n", kodeHttp);
+  }
+  http.end();
+  return id;
+}
+
 JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
   JadwalOtomatis hasil;
   hasil.ok = false;

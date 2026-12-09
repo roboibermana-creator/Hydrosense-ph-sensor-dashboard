@@ -29,6 +29,7 @@ void cekPerintahKalibrasiPhDariWeb();
 void cekJadwalOtomatisDariWeb();
 void cekMinAirDariWeb();
 void cekPerintahModbusDariWeb();
+void cekAckAlarmDariWeb();
 
 // --- OtaWeb.cpp ---
 void cekPerintahOtaDariWeb();

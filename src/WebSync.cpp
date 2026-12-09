@@ -237,6 +237,42 @@ void cekPerintahModbusDariWeb() {
 // Batas tinggi air minimal dari dashboard (menu KALIBRASI). Diambil tiap 30 detik; hanya ditulis ke
 // NVS bila berubah (hemat flash). Nilai kosong di web = pakai nilai lokal alat.
 #include "Kolam.h"
+
+// ACK alarm pompa/relay dari dashboard: operator sudah mengecek lokasi -> alarm dihapus dan
+// jadwal otomatis jalan lagi. Hanya menembak HTTP saat alarm memang aktif. Perintah yang
+// sudah menunggu sebelum alarm muncul (id <= baseline) dianggap basi dan diabaikan.
+void cekAckAlarmDariWeb() {
+  static unsigned long terakhir = 0;
+  static long idBasi = -1;      // id ack terbesar yang sudah dilihat/diproses
+  static bool alarmSebelumnya = false;
+  bool alarm = kolamAlarmAktif();
+  if (!alarm) {
+    alarmSebelumnya = false;
+    return;
+  }
+  if (!internetSiap())
+    return;
+  if (millis() - terakhir < intervalJalur(2000, 5000, 30000))
+    return;
+  terakhir = millis();
+  long id = bacaAckAlarmPending(idBasi);
+  if (!alarmSebelumnya) {
+    // Poll pertama sejak alarm muncul: ack yang sudah ada sebelumnya = basi, jangan dipakai.
+    alarmSebelumnya = true;
+    if (id > idBasi) {
+      idBasi = id;
+      laporkanHasilModbus(id, false, "", "Kedaluwarsa: dikirim sebelum alarm muncul.");
+    }
+    return;
+  }
+  if (id < 0)
+    return;
+  idBasi = id;
+  kolamAlarmReset();
+  Serial.println(F("[KOLAM] Alarm pompa di-ACK dari dashboard, jadwal otomatis jalan lagi."));
+  laporkanHasilModbus(id, true, "", "Alarm dikonfirmasi operator");
+}
+
 void cekMinAirDariWeb() {
   static unsigned long terakhir = 0;
   static bool pernah = false;

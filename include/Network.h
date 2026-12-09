@@ -130,6 +130,10 @@ PerintahModbus bacaPerintahModbusDariSupabase(long idTerakhirDiproses);
 bool laporkanHasilModbus(long id, bool sukses, const char *hasil,
                          const char *pesan);
 
+// ACK alarm pompa dari dashboard (device_commands type=alarm_ack). Mengembalikan id perintah
+// pending terbaru (> idTerakhir) atau -1; laporkan hasilnya dengan laporkanHasilModbus().
+long bacaAckAlarmPending(long idTerakhir);
+
 // Jadwal siklus mode otomatis (tabel auto_schedule, diisi dashboard web):
 // tiap interval_menit satu siklus isi->ukur->buang dimulai; pompa dan valve
 // masing-masing dibatasi maksimal pompa_menit / valve_menit.
