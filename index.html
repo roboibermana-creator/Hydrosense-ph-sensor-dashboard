@@ -895,6 +895,30 @@
                 </div>
                 <div class="warning" id="jaringanLog" style="margin-top: 8px">&gt; Memuat…</div>
               </section>
+              <!-- KALIBRASI RAIN GAUGE: tanpa Serial. Mulai -> tuang air takaran -> Selesai + volume -->
+              <section class="data-panel calibration-panel" id="rainCalPanel">
+                <div class="panel-heading"><span>KALIBRASI RAIN GAUGE</span></div>
+                <div class="calibration-rows">
+                  <div>
+                    <span>Volume air yang dituang</span
+                    ><span class="sched-dur"
+                      ><input type="number" id="rainCalVolume" min="1" max="5000" step="1" value="250" style="width: 80px; text-align: right" /> mL</span
+                    >
+                  </div>
+                </div>
+                <div class="warning">
+                  1) TEKAN MULAI. 2) TUANG AIR TAKARAN (GELAS UKUR) PELAN-PELAN KE CORONG,
+                  2-3 MENIT. 3) ISI VOLUME DI ATAS, TEKAN SELESAI. ALAT MENGHITUNG DAN
+                  MENYIMPAN mm PER KETUKAN SENDIRI (LUAS CORONG 110 x 50 mm). BUTUH ALAT
+                  ONLINE; WIFI MEMPERCEPAT RESPONS.
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 8px">
+                  <button type="button" id="btnRainCalMulai" class="calibrate-button" style="flex: 1">MULAI</button>
+                  <button type="button" id="btnRainCalSelesai" class="calibrate-button" style="flex: 1">SELESAI</button>
+                  <button type="button" id="btnRainCalBatal" class="calibrate-button" style="flex: 1">BATAL</button>
+                </div>
+                <div class="warning" id="rainCalLog" style="margin-top: 8px">&gt; Siap.</div>
+              </section>
           </div>
           <div class="cal-col">
               <!-- SLOPE & OFFSET TSS: diisi manual dari hasil regresi linear (mis. Excel) -->

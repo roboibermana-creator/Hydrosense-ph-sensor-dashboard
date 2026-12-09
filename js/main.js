@@ -69,6 +69,7 @@ if (role === "operator") {
     { initLayoutEditor },
     { initMinAir },
     { initJaringan },
+    { initRainCal },
   ] = await Promise.all([
     import("./control.js?v=20261209c"),
     import("./calibration-tss.js?v=20261209c"),
@@ -80,6 +81,7 @@ if (role === "operator") {
     import("./layout-editor.js?v=20261209c"),
     import("./min-air.js?v=20261209c"),
     import("./jaringan.js?v=20261209c"),
+    import("./rain-cal.js?v=20261209c"),
   ]);
 
   initControl();
@@ -92,4 +94,5 @@ if (role === "operator") {
   initLayoutEditor();
   initMinAir();
   initJaringan();
+  initRainCal();
 }
