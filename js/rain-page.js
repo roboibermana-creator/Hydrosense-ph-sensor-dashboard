@@ -1,14 +1,14 @@
 // Halaman Rain Gauge: intensitas & akumulasi hujan, ringkasan, dan grafik riwayat.
 // Data: kolom rain_* di tabel 'Hydrosense table' (baris yang rain_mm_per_hour-nya terisi).
-import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209b";
-import { drawSeries } from "./chart.js?v=20261209b";
-import { setelan } from "./batas.js?v=20261209b";
-import { rainKategori } from "./rain.js?v=20261209b";
-import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209b";
+import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209c";
+import { drawSeries } from "./chart.js?v=20261209c";
+import { setelan } from "./batas.js?v=20261209c";
+import { rainKategori } from "./rain.js?v=20261209c";
+import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209c";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit
-let rows = []; // [{ t, mmHour, today }] urut waktu naik
+let rows = []; // [{ t, mmHour, mm10, today }] urut waktu naik
 
 const set = (id, text) => {
   const e = el(id);
@@ -20,8 +20,8 @@ function paintChart() {
   if (!canvas || !canvas.offsetParent) return; // halaman sedang disembunyikan
   drawSeries(
     canvas,
-    rows.map((r) => ({ t: r.t, v: r.mmHour ?? 0 })),
-    { decimals: 1, unit: " mm/jam", yMin: setelan("rain").yMin, yMax: setelan("rain").yMax },
+    rows.filter((r) => r.mm10 !== null).map((r) => ({ t: r.t, v: r.mm10 })), // hujan per selang 10 menit
+    { decimals: 2, unit: " mm", yMin: setelan("rain").yMin, yMax: setelan("rain").yMax },
   );
 }
 
@@ -56,7 +56,7 @@ async function load() {
   const buat = () =>
     supabase
       .from("Hydrosense table")
-      .select("timestamp, rain_mm_per_hour, rain_mm_today")
+      .select("timestamp, rain_mm_10min, rain_mm_per_hour, rain_mm_today")
       .not("rain_mm_per_hour", "is", null);
   const batas = batasRentang();
   let data;
@@ -75,6 +75,7 @@ async function load() {
     .map((r) => ({
       t: parseTimestamp(r.timestamp),
       mmHour: numeric(r.rain_mm_per_hour),
+      mm10: numeric(r.rain_mm_10min),
       today: numeric(r.rain_mm_today),
     }))
     .filter((r) => r.t !== null && r.mmHour !== null);

@@ -1,6 +1,6 @@
 // Penilaian online/offline alat (dipakai semua modul status). File terpisah dari core.js supaya
 // browser yang masih menyimpan core.js lama tidak gagal memuat dashboard.
-import { state, parseTimestamp } from "./core.js?v=20261209b";
+import { state, parseTimestamp } from "./core.js?v=20261209c";
 
 // Alat dianggap online bila SALAH SATU sinyalnya masih baru: heartbeat (devices.heartbeat_at)
 // ATAU bacaan terakhir di tabel data (pH/TSS/level). Batas 90 dtk = 3x interval heartbeat terpanjang

@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209b";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209b";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209c";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209c";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261209b";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209b";
+} from "./range.js?v=20261209c";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209c";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -64,10 +64,10 @@ async function getLevelHistory() {
   return baris.map((r) => ({ timestamp: r.timestamp, wl: keCm(r.water_level) }));
 }
 
-// Curah hujan per jam (mm/jam, jendela 60 menit) untuk tab "Hujan".
+// Hujan per selang 10 menit (mm) untuk tab "Hujan".
 async function getRainHistory() {
-  const baris = await riwayat("hujan", "timestamp, rain_mm_per_hour", "rain_mm_per_hour");
-  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_per_hour) }));
+  const baris = await riwayat("hujan", "timestamp, rain_mm_10min", "rain_mm_10min");
+  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_10min) }));
 }
 
 async function muatBatasKolam() {
@@ -504,7 +504,7 @@ const HMI_LIMIT = {
   ph: { min: 6, max: 9, label: "pH terukur", unit: "", dec: 2 },
   tss: { max: 200, label: "TSS (mg/L)", unit: " mg/L", dec: 1 },
   wl: { min: 20, label: "Tinggi air (cm)", unit: " cm", dec: 0 },
-  rain: { label: "Curah hujan per jam (mm/jam)", unit: " mm/jam", dec: 1 },
+  rain: { label: "Hujan per 10 menit (mm)", unit: " mm", dec: 2 },
   all: { label: "Semua parameter", unit: "", dec: 1 },
 };
 const hmiState = { metric: "ph", entries: [], levelEntries: [], rainEntries: [], pts: [], hidden: new Set() };

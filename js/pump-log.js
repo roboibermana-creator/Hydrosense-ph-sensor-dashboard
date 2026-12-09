@@ -1,7 +1,7 @@
 // Riwayat pompa (tabel pump_log, diisi alat tiap pompa selesai menyala). Pengganti current
 // sensor: float switch saat pompa mati menunjukkan apakah air benar-benar sampai penuh.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261209b";
-import { batasRentang, onRentangBerubah, fmtTanggalJam } from "./range.js?v=20261209b";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261209c";
+import { batasRentang, onRentangBerubah, fmtTanggalJam } from "./range.js?v=20261209c";
 
 const POLL_MS = 15000;
 const MAKS_BARIS = 200;

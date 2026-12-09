@@ -2,7 +2,7 @@
 // ESP32 membaca baris baru, menjalankan proses yang sama seperti
 // perintah Serial (blocking sampai pembacaan stabil), lalu mengisi
 // status + pesan. Karena bisa lama, polling hasil dibatasi 3 menit.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261209b";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261209c";
 
 export function initPhCalibration() {
   const PH_CMD_TABLE = "device_commands";
