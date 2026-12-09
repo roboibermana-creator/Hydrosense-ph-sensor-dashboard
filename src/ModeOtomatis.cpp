@@ -32,7 +32,7 @@ static unsigned long timerSampelTerakhir = 0;
 
 // Urutan valve (5 Des 2026): sampel siklus sebelumnya DIBIARKAN di chamber dengan valve tertutup
 // sampai siklus berikutnya, supaya probe pH/TSS tetap terendam air sampel. Valve baru dibuka di
-// AWAL siklus berikutnya: buka (buang sampel lama, ModeKuras.cpp) -> tutup -> tunggu motor ->
+// 5 MENIT SEBELUM siklus berikutnya: buka (buang sampel lama, ModeKuras.cpp) -> tutup -> tunggu motor ->
 // pompa isi -> float switch 1 -> stabil -> baca -> kirim -> selesai (valve tetap tertutup).
 bool kurasAwalSiklus = false;          // true: sedang membuang sampel lama di awal siklus
 bool kurasAwalSelesai = false;         // true: pembuangan awal selesai, lanjut isi chamber
@@ -103,16 +103,24 @@ void handleModeOtomatis() {
     }
     // Jadwal jam: boot / baru masuk otomatis / jadwal diubah (slotTerakhir 0) menunggu
     // slot berikutnya. Tanpa jam mulai: perilaku lama (jeda sejak siklus selesai).
-    bool waktunya;
-    if (kurasAwalSelesai) {
-      waktunya = true; // pembuangan awal sudah jalan: teruskan siklusnya
-    } else if (jadwalJamAktif()) {
+    // Valve buka VALVE_BUKA_SEBELUM_MS (5 menit) SEBELUM slot siklus baru, jadi pembuangan sampel
+    // lama selesai tepat saat pompa harus nyala dan siklus tidak molor/bentrok dengan jadwal.
+    // saatnyaBuang = boleh mulai membuang; slotTiba = jam mulai siklus (pompa boleh nyala).
+    bool slotTiba, saatnyaBuang;
+    if (jadwalJamAktif()) {
       if (slotTerakhir == 0)
         slotTerakhir = slotSekarang();
-      waktunya = slotSekarang() != slotTerakhir;
+      slotTiba = slotSekarang() != slotTerakhir;
+      unsigned long lead = VALVE_BUKA_SEBELUM_MS / 1000UL;
+      if (lead > jedaSiklusMs / 2000UL)
+        lead = jedaSiklusMs / 2000UL; // jeda pendek: jangan buang sampel terlalu cepat
+      saatnyaBuang = slotTiba || (unsigned long)jadwalSisaDetik() <= lead;
     } else {
-      waktunya = siklusPertama || (millis() - waktuSiklusMulai >= jedaSiklusMs);
+      // Tanpa jam mulai: perilaku lama (jeda sejak siklus selesai), buang lalu langsung isi.
+      slotTiba = saatnyaBuang =
+          siklusPertama || (millis() - waktuSiklusMulai >= jedaSiklusMs);
     }
+    bool waktunya = kurasAwalSelesai ? slotTiba : saatnyaBuang;
     if (!waktunya) {
       // Belum waktunya: putar lagi lewat cek stop/mode (supaya perintah
       // berhenti & perpindahan mode dari web tetap terbaca), tapi jangan

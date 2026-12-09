@@ -27,6 +27,8 @@
 // GPIO5 = float switch, jadi tidak boleh dipakai pompa).
 #define PUMP_PIN 6 // relay pompa peristaltik (Pompa.cpp)
 #define VALVE_TRAVEL_MS 15000UL
+// Valve buang dibuka sekian ms SEBELUM jam mulai siklus berikutnya (Mode Otomatis berjadwal).
+#define VALVE_BUKA_SEBELUM_MS (5UL * 60UL * 1000UL)
 // Pemetaan fisik di board ini: relay BUKA = GPIO47, relay TUTUP = GPIO21.
 // GPIO21 = relay TUTUP.
 #define VALVE1_OPEN_PIN \

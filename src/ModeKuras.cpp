@@ -7,7 +7,7 @@
 
 void handleKurasOtomatis() {
   switch (state) {
-  case STATE_AUTO_TUNGGU_KOSONG:
+  case STATE_AUTO_TUNGGU_KOSONG: {
     // Selama valve membuang, pompa harus mati (float switch LOW membuka
     // kunci pompa, jadi tidak cukup mengandalkan float).
     if (pumpState)
@@ -15,7 +15,11 @@ void handleKurasOtomatis() {
     // Selesai kalau float switch LOW (chamber kosong) ATAU waktu valve dari
     // jadwal habis. Pindah state hanya kalau valve benar-benar menutup
     // (valveTutup false = masih debounce, coba lagi iterasi berikutnya).
-    if (!bacaFloatSwitch() || (millis() - timerKurasMulai >= valveMaksMs)) {
+    // Di jadwal jam, pembuangan awal juga berhenti begitu slot siklus tiba (valve dibuka 5 menit
+    // sebelumnya), supaya pompa tidak tertunda.
+    bool slotTiba = kurasAwalSiklus && jadwalJamAktif() && jadwalSisaDetik() == 0;
+    if (!bacaFloatSwitch() || slotTiba ||
+        (millis() - timerKurasMulai >= valveMaksMs)) {
       if (valveTutup()) {
         if (kurasAwalSiklus) {
           // Sampel lama sudah dibuang: lanjut isi chamber. Jeda siklus sudah lewat, jadi tidak
@@ -33,6 +37,7 @@ void handleKurasOtomatis() {
       }
     }
     break;
+  }
 
   default:
     break;
