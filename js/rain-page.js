@@ -3,7 +3,7 @@
 import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209c";
 import { drawSeries } from "./chart.js?v=20261209c";
 import { setelan } from "./batas.js?v=20261209c";
-import { rainKategori } from "./rain.js?v=20261209c";
+import { rainKategori, rainKategoriHari } from "./rain.js?v=20261209c";
 import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209c";
 
 const LIMIT = 120;
@@ -30,6 +30,7 @@ function render() {
   if (!last) {
     ["rainNowP", "rainTodayP", "rainMaxP", "rainAvgP"].forEach((id) => set(id, "-"));
     set("rainCatP", "-");
+    set("rainCatTodayP", "-");
     set("rainLiveP", "NO DATA");
     set("rainUpdP", "--:--:--");
     set("rainOnlineP", "Belum ada data");
@@ -43,6 +44,7 @@ function render() {
   set("rainCatP", fresh ? kategori : "DATA LAMA");
   set("rainLiveP", fresh ? "LIVE" : "OFFLINE");
   set("rainTodayP", (last.today ?? 0).toFixed(1));
+  set("rainCatTodayP", rainKategoriHari(last.today ?? 0)[1]);
   set("rainUpdP", formatTime(last.t));
   set("rainOnlineP", fresh ? "Online" : "Tidak update");
   const vals = rows.map((r) => r.mmHour);
