@@ -741,6 +741,7 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
   hasil.stabilDetik = 10;
   hasil.sampelMs = 1000;
   hasil.trimPersen = 15;
+  hasil.jumlahBaca = 1;
   hasil.mulaiDetik = -1;
 
   if (!internetSiap())
@@ -752,21 +753,24 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
                "pompa_detik,valve_detik,baca_sensor_detik,stabil_detik,"
                "sampel_ms,trim_persen&name=eq." +
                String(DEVICE_ID) + "&limit=1";
+  // Kolom baru dicoba bertahap: migrasi 0022 (jumlah_baca) belum jalan -> tanpa kolom itu;
+  // migrasi 0018 (jadwal_mulai) belum jalan -> kolom dasar saja. HTTP 400 = kolom belum ada.
   String urlJam = url;
   urlJam.replace("trim_persen&", "trim_persen,jadwal_mulai&");
-  http.begin(urlJam);
-  konfigurasiTimeoutHttp(http);
-  http.addHeader("apikey", SUPABASE_API_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
-
-  int kodeHttp = http.GET();
-  if (kodeHttp == 400) { // migrasi 0018 belum dijalankan: ambil tanpa jadwal_mulai
-    http.end();
-    http.begin(url);
+  String urlLengkap = url;
+  urlLengkap.replace("trim_persen&", "trim_persen,jadwal_mulai,jumlah_baca&");
+  const String *percobaan[3] = {&urlLengkap, &urlJam, &url};
+  int kodeHttp = -1;
+  for (int i = 0; i < 3; i++) {
+    if (i > 0)
+      http.end();
+    http.begin(*percobaan[i]);
     konfigurasiTimeoutHttp(http);
     http.addHeader("apikey", SUPABASE_API_KEY);
     http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
     kodeHttp = http.GET();
+    if (kodeHttp != 400)
+      break;
   }
   if (kodeHttp == 200) {
     String respon = http.getString();
@@ -781,6 +785,7 @@ JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
       hasil.stabilDetik = baris["stabil_detik"] | 10;
       hasil.sampelMs = baris["sampel_ms"] | 1000;
       hasil.trimPersen = baris["trim_persen"] | 15;
+      hasil.jumlahBaca = baris["jumlah_baca"] | 1;
       hasil.mulaiDetik = detikDariJam(baris["jadwal_mulai"] | "");
       hasil.ok = hasil.intervalDetik > 0 && hasil.pompaDetik > 0 &&
                  hasil.valveDetik > 0;

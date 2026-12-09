@@ -49,6 +49,7 @@ long jadwalSisaDetik();              // detik ke awal siklus berikutnya
 extern unsigned long timerKurasMulai;
 extern unsigned long intervalSampelMs; // jeda antar sampel di jendela baca
 extern int trimPersen;                 // % dibuang tiap sisi (trimmed mean)
+extern int jumlahBacaSiklus;           // jumlah jendela baca pH & TSS per siklus (1..10)
 extern unsigned long intervalBacaSensorMs; // interval baca+kirim pH/TSS (manual)
 extern unsigned long stabilMs;             // tunggu stabil sebelum baca (otomatis)
 extern unsigned long timerStabilisasiMulai;

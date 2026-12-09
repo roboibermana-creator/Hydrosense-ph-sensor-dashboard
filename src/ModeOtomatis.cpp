@@ -29,6 +29,17 @@ static int jumlahSampelPh = 0;
 static int galatBacaPh = 0;
 static unsigned long timerBacaMulai = 0;
 static unsigned long timerSampelTerakhir = 0;
+static int bacaKe = 0; // pembacaan ke-berapa (0-based) di siklus ini; maks jumlahBacaSiklus
+
+// Mulai satu jendela baca baru (sampling pH & TSS dari nol).
+static void mulaiJendelaBaca() {
+  timerBacaMulai = millis();
+  timerSampelTerakhir = 0;
+  jumlahSampelTss = 0;
+  jumlahSampelPh = 0;
+  galatBacaPh = 0;
+  jumlahUlangBaca = 0;
+}
 
 // Urutan valve (5 Des 2026): sampel siklus sebelumnya DIBIARKAN di chamber dengan valve tertutup
 // sampai siklus berikutnya, supaya probe pH/TSS tetap terendam air sampel. Valve baru dibuka di
@@ -216,12 +227,8 @@ void handleModeOtomatis() {
 
   case STATE_AUTO_STABILISASI:
     if (millis() - timerStabilisasiMulai >= stabilMs) {
-      timerBacaMulai = millis(); // jendela sampling (intervalBacaSensorMs)
-      timerSampelTerakhir = 0;
-      jumlahSampelTss = 0;
-      jumlahSampelPh = 0;
-      galatBacaPh = 0;
-      jumlahUlangBaca = 0;
+      bacaKe = 0;
+      mulaiJendelaBaca(); // jendela sampling (intervalBacaSensorMs)
       state = STATE_AUTO_BACA_KUALITAS;
     }
     break;
@@ -344,6 +351,15 @@ void handleModeOtomatis() {
     bool terkirim = kirimDataKeAPI(hasilPhTerakhir, tssTerakhir);
     if (!terkirim) {
       simpanKeBuffer(hasilPhTerakhir, tssTerakhir);
+    }
+    // Pembacaan berikutnya di siklus yang sama (jumlah dari web): sampel tetap di chamber,
+    // pompa mati, jendela baca diulang dan tiap hasil dikirim sebagai satu data.
+    if (++bacaKe < jumlahBacaSiklus) {
+      Serial.printf("[BACA] pembacaan %d dari %d selesai, lanjut pembacaan berikutnya\n",
+                    bacaKe, jumlahBacaSiklus);
+      mulaiJendelaBaca();
+      state = STATE_AUTO_BACA_KUALITAS;
+      break;
     }
     kurasAwalSelesai = false; // siklus berikutnya wajib buang sampel ini dulu
     waktuSiklusMulai = millis();

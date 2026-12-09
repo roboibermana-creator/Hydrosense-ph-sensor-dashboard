@@ -336,7 +336,8 @@ void cekJadwalOtomatisDariWeb() {
       (unsigned long)constrain(j.stabilDetik, 1, 600) * 1000UL;
   unsigned long sampel = (unsigned long)constrain(j.sampelMs, 200, 10000);
   int trim = constrain(j.trimPersen, 0, 40);
-  if (jeda != jedaSiklusMs || pompa != pompaMaksMs || valve != valveMaksMs ||
+  int jumlahBaca = constrain(j.jumlahBaca, 1, 10);
+  if (jumlahBaca != jumlahBacaSiklus || jeda != jedaSiklusMs || pompa != pompaMaksMs || valve != valveMaksMs ||
       bacaSensor != intervalBacaSensorMs || stabil != stabilMs ||
       sampel != intervalSampelMs || trim != trimPersen ||
       j.mulaiDetik != jadwalMulaiDetik) {
@@ -347,6 +348,7 @@ void cekJadwalOtomatisDariWeb() {
     stabilMs = stabil;
     intervalSampelMs = sampel;
     trimPersen = trim;
+    jumlahBacaSiklus = jumlahBaca;
     jadwalMulaiDetik = j.mulaiDetik;
     slotTerakhir = 0; // jadwal jam: tunggu slot berikutnya dari jadwal baru
     // Jadwal disimpan dari web saat mode otomatis & tidak sedang siklus ->
@@ -357,9 +359,9 @@ void cekJadwalOtomatisDariWeb() {
       siklusPertama = true;
     Serial.printf("[JADWAL] Diperbarui dari web: siklus tiap %lu dtk, pompa "
                   "maks %lu dtk, valve maks %lu dtk, baca sensor tiap %lu dtk, "
-                  "stabil %lu dtk, sampel tiap %lu ms, trim %d%%\n",
+                  "stabil %lu dtk, sampel tiap %lu ms, trim %d%%, %d pembacaan/siklus\n",
                   jeda / 1000UL, pompa / 1000UL, valve / 1000UL,
-                  bacaSensor / 1000UL, stabil / 1000UL, sampel, trim);
+                  bacaSensor / 1000UL, stabil / 1000UL, sampel, trim, jumlahBaca);
     if (jadwalMulaiDetik >= 0)
       Serial.printf("[JADWAL] Jam mulai %02ld:%02ld WITA\n", jadwalMulaiDetik / 3600,
                     jadwalMulaiDetik % 3600 / 60);

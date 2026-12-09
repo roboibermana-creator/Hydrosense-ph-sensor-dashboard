@@ -146,6 +146,7 @@ struct JadwalOtomatis {
   int stabilDetik;     // tunggu stabil sebelum baca sensor di siklus otomatis
   int sampelMs;        // jeda antar sampel selama jendela baca (ms)
   int trimPersen;      // % data dibuang di tiap sisi (trimmed mean)
+  int jumlahBaca;      // jumlah jendela baca pH & TSS per siklus (devices.jumlah_baca)
   long mulaiDetik;     // jam mulai siklus (detik sejak tengah malam); -1 = tidak diisi
 };
 JadwalOtomatis bacaJadwalOtomatisDariSupabase();

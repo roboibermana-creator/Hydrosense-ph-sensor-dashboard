@@ -73,6 +73,7 @@ unsigned long timerKurasMulai = 0;
 unsigned long intervalBacaSensorMs = 15UL * 1000UL;
 unsigned long intervalSampelMs = 1000UL;
 int trimPersen = 15;
+int jumlahBacaSiklus = 1; // devices.jumlah_baca: berapa jendela baca pH & TSS per siklus
 unsigned long stabilMs = 10UL * 1000UL;
 unsigned long timerStabilisasiMulai = 0;
 unsigned long timerPollTerakhir = 0;

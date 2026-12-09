@@ -11,6 +11,9 @@ struct Setelan {
   float slope, offset;
 };
 static Setelan tersimpan = {};
+// Jumlah pembacaan per siklus disimpan di kunci sendiri ("nbaca"), bukan di struct Setelan,
+// supaya setelan lama (v1) tetap terbaca setelah update firmware.
+static int nbacaTersimpan = 1;
 
 static Setelan sekarang() {
   Setelan s = tersimpan;
@@ -34,6 +37,8 @@ void setelanMuat() {
   if (!p.begin("setelan", true))
     return; // belum pernah disimpan
   bool ada = p.getBytes("v1", &s, sizeof(s)) == sizeof(s);
+  nbacaTersimpan = constrain(p.getInt("nbaca", 1), 1, 10);
+  jumlahBacaSiklus = nbacaTersimpan;
   p.end();
   if (!ada)
     return;
@@ -58,12 +63,15 @@ void setelanMuat() {
 
 void setelanSimpanBilaBerubah() {
   Setelan s = sekarang();
-  if (memcmp(&s, &tersimpan, sizeof(s)) == 0)
+  bool nbacaBerubah = jumlahBacaSiklus != nbacaTersimpan;
+  if (memcmp(&s, &tersimpan, sizeof(s)) == 0 && !nbacaBerubah)
     return;
   Preferences p;
   if (!p.begin("setelan", false))
     return;
   p.putBytes("v1", &s, sizeof(s));
+  p.putInt("nbaca", jumlahBacaSiklus);
   p.end();
   tersimpan = s;
+  nbacaTersimpan = jumlahBacaSiklus;
 }
