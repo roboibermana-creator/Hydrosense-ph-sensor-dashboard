@@ -134,6 +134,12 @@ bool laporkanHasilModbus(long id, bool sukses, const char *hasil,
 // pending terbaru (> idTerakhir) atau -1; laporkan hasilnya dengan laporkanHasilModbus().
 long bacaAckAlarmPending(long idTerakhir);
 
+// Kalibrasi rain gauge dari dashboard (device_commands type=rain_cal; perintah mulai | selesai |
+// batal, params.volume_ml). Mengembalikan true bila HTTP berhasil; id = -1 bila tak ada perintah
+// pending baru (> idTerakhir). terbaru=true: ambil yang paling baru (dipakai sekali saat boot).
+bool bacaRainCalPending(long idTerakhir, bool terbaru, long &id, String &perintah,
+                        float &volumeMl);
+
 // Jadwal siklus mode otomatis (tabel auto_schedule, diisi dashboard web):
 // tiap interval_menit satu siklus isi->ukur->buang dimulai; pompa dan valve
 // masing-masing dibatasi maksimal pompa_menit / valve_menit.

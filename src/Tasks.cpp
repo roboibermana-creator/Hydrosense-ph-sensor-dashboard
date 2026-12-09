@@ -28,6 +28,7 @@ static void langkahKontrol() {
   // throttle sendiri, jadi slot yang belum waktunya lewat tanpa biaya.
   // ACK alarm pompa: murah (tanpa HTTP bila tak ada alarm), jadi tiap putaran.
   cekAckAlarmDariWeb();
+  cekRainCalDariWeb();
   static uint8_t giliran = 0;
   switch (giliran++ % 4) {
   case 0:

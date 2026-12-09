@@ -273,6 +273,76 @@ void cekAckAlarmDariWeb() {
   laporkanHasilModbus(id, true, "", "Alarm dikonfirmasi operator");
 }
 
+// Kalibrasi rain gauge dari dashboard (tanpa Serial): mulai -> tuang air takaran -> selesai +
+// volume (mL). Rumus sama dengan perintah Serial B/E: h_tip = V*1000 / (A * N), N = ketukan
+// MENTAH sejak 'mulai' (tidak kena pembatas laju pelaporan).
+#include "Rain.h"
+void cekRainCalDariWeb() {
+  static unsigned long terakhir = 0;
+  static long idTerakhir = -1;
+  static bool baselineSiap = false;
+  if (millis() - terakhir < intervalJalur(3000, 8000, 60000))
+    return;
+  if (!internetSiap())
+    return;
+  terakhir = millis();
+
+  long id;
+  String perintah;
+  float vMl = 0;
+  if (!bacaRainCalPending(idTerakhir, !baselineSiap, id, perintah, vMl))
+    return;
+  if (!baselineSiap) {
+    // Perintah yang sudah menunggu sebelum alat menyala = basi: dilewati.
+    baselineSiap = true;
+    if (id >= 0) {
+      idTerakhir = id;
+      laporkanHasilModbus(id, false, "", "Kedaluwarsa: dikirim sebelum alat menyala, kirim ulang.");
+    }
+    return;
+  }
+  if (id < 0)
+    return;
+  idTerakhir = id;
+
+  bool sukses = false;
+  String hasil, pesan;
+  if (perintah == "mulai") {
+    rainKalibrasiMulai();
+    sukses = true;
+    pesan = "Kalibrasi dimulai. Tuang air takaran pelan-pelan (2-3 menit), lalu tekan SELESAI.";
+  } else if (perintah == "batal") {
+    rainKalibrasiSelesai();
+    sukses = true;
+    pesan = "Kalibrasi dibatalkan, nilai lama tidak berubah.";
+  } else if (perintah == "selesai") {
+    uint32_t n = rainKetukanKalibrasi();
+    if (!rainKalibrasiJalan()) {
+      pesan = "Belum dimulai (atau alat sempat restart). Tekan MULAI dulu.";
+    } else if (n == 0) {
+      rainKalibrasiSelesai();
+      pesan = "Tidak ada ketukan terhitung, kalibrasi dibatalkan.";
+    } else if (!(vMl > 0 && vMl <= 5000)) {
+      pesan = "Volume tidak valid (harus 1-5000 mL). Kalibrasi masih berjalan, isi volume lalu tekan SELESAI lagi.";
+    } else {
+      float h = (vMl * 1000.0f) / (RAIN_LUAS_CORONG_MM2 * (float)n);
+      if (rainSetMmPerTip(h)) {
+        sukses = true;
+        hasil = "ketukan=" + String(n) + ";mm_per_tip=" + String(h, 4);
+        pesan = "Hasil: " + String(h, 4) + " mm/ketukan (V=" + String(vMl, 0) + " mL, " +
+                String(n) + " ketukan). Disimpan dan langsung dipakai.";
+      } else {
+        pesan = "Hasil " + String(h, 4) + " mm/ketukan di luar 0,01-5 mm, TIDAK disimpan (cek volume).";
+      }
+      rainKalibrasiSelesai();
+    }
+  } else {
+    pesan = "Perintah tidak dikenal: " + perintah;
+  }
+  Serial.printf("[RAIN] Kalibrasi web '%s': %s\n", perintah.c_str(), pesan.c_str());
+  laporkanHasilModbus(id, sukses, hasil.c_str(), pesan.c_str());
+}
+
 void cekMinAirDariWeb() {
   static unsigned long terakhir = 0;
   static bool pernah = false;

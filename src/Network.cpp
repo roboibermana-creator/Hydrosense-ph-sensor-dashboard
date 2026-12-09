@@ -731,6 +731,36 @@ long bacaAckAlarmPending(long idTerakhir) {
   return id;
 }
 
+bool bacaRainCalPending(long idTerakhir, bool terbaru, long &id, String &perintah,
+                        float &volumeMl) {
+  id = -1;
+  if (!jaringanSiap())
+    return false;
+  HttpKlien http;
+  String url = String(SUPABASE_URL) +
+               "/rest/v1/device_commands?select=id,perintah,params&type=eq.rain_cal"
+               "&status=eq.pending&device_id=eq." + String(DEVICE_ID) + "&id=gt." +
+               String(idTerakhir) + (terbaru ? "&order=id.desc&limit=1" : "&order=id.asc&limit=1");
+  http.begin(url);
+  konfigurasiTimeoutHttp(http);
+  http.addHeader("apikey", SUPABASE_API_KEY);
+  http.addHeader("Authorization", String("Bearer ") + SUPABASE_API_KEY);
+  int kodeHttp = http.GET();
+  bool ok = kodeHttp == 200;
+  if (ok) {
+    StaticJsonDocument<256> doc;
+    if (!deserializeJson(doc, http.getString()) && doc.is<JsonArray>() && doc.size() > 0) {
+      id = doc[0]["id"] | -1L;
+      perintah = String((const char *)(doc[0]["perintah"] | ""));
+      volumeMl = doc[0]["params"]["volume_ml"] | 0.0f;
+    }
+  } else {
+    Serial.printf("[SUPABASE] GET device_commands (rain_cal) gagal, HTTP %d\n", kodeHttp);
+  }
+  http.end();
+  return ok;
+}
+
 JadwalOtomatis bacaJadwalOtomatisDariSupabase() {
   JadwalOtomatis hasil;
   hasil.ok = false;
