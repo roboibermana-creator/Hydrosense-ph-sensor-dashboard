@@ -1,10 +1,10 @@
 // Halaman Rain Gauge: intensitas & akumulasi hujan, ringkasan, dan grafik riwayat.
 // Data: kolom rain_* di tabel 'Hydrosense table' (baris yang rain_mm_per_hour-nya terisi).
-import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261208i";
-import { drawSeries } from "./chart.js?v=20261208i";
-import { setelan } from "./batas.js?v=20261208i";
-import { rainKategori } from "./rain.js?v=20261208i";
-import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261208i";
+import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209a";
+import { drawSeries } from "./chart.js?v=20261209a";
+import { setelan } from "./batas.js?v=20261209a";
+import { rainKategori } from "./rain.js?v=20261209a";
+import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209a";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit

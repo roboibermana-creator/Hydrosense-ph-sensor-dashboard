@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261208i";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261208i";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209a";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209a";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261208i";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261208i";
+} from "./range.js?v=20261209a";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209a";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -630,13 +630,13 @@ function hmiRenderAlarms(s) {
 // Memecah deret titik (urut waktu, tiap item punya .t dalam ms) menjadi segmen terpisah di setiap
 // jeda data yang panjang, supaya kurva TIDAK ditarik melintasi jeda berjam-jam/berhari-hari
 // (itu yang membuat garis tampak melengkung aneh). Jeda = lebih dari 10x selang tipikal
-// (median), minimal 20 menit.
+// (median), minimal 6 jam (siklus normal per jam bukan jeda data).
 function hmiPecahJeda(items) {
   if (items.length < 3) return [items];
   const dt = [];
   for (let i = 1; i < items.length; i++) dt.push(items[i].t - items[i - 1].t);
   dt.sort((a, b) => a - b);
-  const batas = Math.max(dt[Math.floor(dt.length / 2)] * 10, 20 * 60 * 1000);
+  const batas = Math.max(dt[Math.floor(dt.length / 2)] * 10, 6 * 3600 * 1000);
   const hasil = [[items[0]]];
   for (let i = 1; i < items.length; i++) {
     if (items[i].t - items[i - 1].t > batas) hasil.push([]);
@@ -645,14 +645,11 @@ function hmiPecahJeda(items) {
   return hasil;
 }
 
-// Jeda tanpa data disambung garis lurus putus-putus tipis: grafik tetap menyambung, tapi
-// jelas bagian itu bukan hasil pengukuran.
+// Jeda panjang tanpa data disambung garis lurus solid (bukan putus-putus) supaya grafik menyambung.
 function hmiSambungJeda(ctx, segmen, warna) {
   ctx.save();
-  ctx.setLineDash([4, 4]);
   ctx.strokeStyle = warna;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   for (let i = 1; i < segmen.length; i++) {
     const a = segmen[i - 1].at(-1), b = segmen[i][0];

@@ -1,7 +1,7 @@
 // Pengaturan grafik per parameter: rentang sumbu Y dan garis batas bawah/atas.
 // Disimpan di devices.batas_grafik (jsonb) supaya sama di semua perangkat; hanya operator yang
 // boleh mengubah (migrasi 0019). Isian kosong = bawaan.
-import { supabase, DEVICE_ID } from "./core.js?v=20261208i";
+import { supabase, DEVICE_ID } from "./core.js?v=20261209a";
 
 const PARAM = [
   { k: "ph", nama: "pH", satuan: "pH", bawaan: ["otomatis", "otomatis", "6", "9"] },

@@ -1,6 +1,6 @@
 // Control Valve & Pompa — kirim perintah manual ke Supabase (dibaca ESP32 dari device_commands, type=control)
-import { supabase, DEVICE_ID } from "./core.js?v=20261208i";
-import { alatSegar } from "./alat-status.js?v=20261208i";
+import { supabase, DEVICE_ID } from "./core.js?v=20261209a";
+import { alatSegar } from "./alat-status.js?v=20261209a";
 
 export function initControl() {
   const TOGGLE_ON = "gambarpixel/controls/toggle_switch_on_green.png";
