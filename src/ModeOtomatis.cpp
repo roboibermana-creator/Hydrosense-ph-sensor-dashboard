@@ -148,7 +148,7 @@ void handleModeOtomatis() {
       break;
     }
     // Awal siklus: buang dulu sampel lama (valve buka) -- pembuangan diselesaikan ModeKuras.cpp
-    // (float switch LOW atau batas valveMaksMs), yang lalu menutup valve dan kembali ke sini.
+    // (batas valveMaksMs), yang lalu menutup valve dan kembali ke sini.
     if (!kurasAwalSelesai) {
       pompaOff(); // pompa harus mati selagi valve bergerak
       if (!valveBuka())
