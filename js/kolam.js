@@ -51,7 +51,43 @@ async function poll() {
   }
 }
 
+// ACK alarm: operator sudah mengecek pompa/relay di lokasi. Kirim perintah alarm_ack; alat
+// menghapus alarm dan jadwal otomatis jalan lagi (hilang dari spanduk saat heartbeat berikutnya).
+async function kirimAck() {
+  const btn = el("btnAckAlarm");
+  if (!confirm("Konfirmasi: pompa/relay sudah dicek di lokasi dan aman? Jadwal otomatis akan jalan lagi.")) return;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "MENGIRIM…";
+  }
+  try {
+    const { error } = await supabase.from("device_commands").insert({
+      device_id: DEVICE_ID,
+      type: "alarm_ack",
+      status: "pending",
+      perintah: "ack",
+      params: {},
+    });
+    if (error) throw error;
+    if (btn) btn.textContent = "MENUNGGU ALAT…";
+    setTimeout(() => {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "✓ ACK";
+      }
+      poll();
+    }, 15000);
+  } catch (e) {
+    alert("Gagal mengirim ACK: " + (e.message || e));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "✓ ACK";
+    }
+  }
+}
+
 export function initKolam() {
+  el("btnAckAlarm")?.addEventListener("click", kirimAck);
   poll();
   setInterval(poll, POLL_MS);
 }

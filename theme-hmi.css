@@ -978,6 +978,7 @@
 .hmi-kolam[data-st="alarm"] .kolam-teks { color: #c62828; }
 
 .hmi-kolam[hidden] { display: none; }
+.hmi-kolam #btnAckAlarm { margin-left: auto; white-space: nowrap; }
 .hmi-kolam[data-st="pompa"] { border-left-color: #0b5cad; background: #e8f1fb; }
 .hmi-kolam[data-st="pompa"] .kolam-teks { color: #0b5cad; }
 
