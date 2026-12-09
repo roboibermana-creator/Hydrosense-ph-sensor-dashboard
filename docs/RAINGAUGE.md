@@ -52,8 +52,17 @@ digoyang) tampil 38,2 mm/jam karena total 38,2 mm tercatat dalam jam itu, padaha
 intensitas sesaatnya setara 2.292 mm/jam. Itu mustahil untuk hujan nyata, jadi tidak
 ada yang salah dengan sensor.
 
-Kategori di dashboard (per jam, mengikuti klasifikasi BMKG):
-< 0,5 tidak hujan · 0,5-5 ringan · 5-10 sedang · 10-20 lebat · > 20 sangat lebat.
+Kategori di dashboard (klasifikasi BMKG):
+
+| Kategori | mm/jam (intensitas, dari `rain_mm_per_hour`) | mm/hari (24 jam, dari `rain_mm_today`) |
+|---|---|---|
+| Gerimis | < 1 | < 5 |
+| Ringan | 1-5 | 5-20 |
+| Sedang | 5-10 | 20-50 |
+| Lebat | 10-20 | 50-100 |
+| Sangat lebat | > 20 | 100-150 |
+| Ekstrem | (tidak ada di skala per jam) | > 150 |
+
 (Ambang ini ada di [rain.js](dashboardmonitoringhydrosense/js/rain.js); cek ulang
 dengan publikasi BMKG terbaru bila dipakai di laporan resmi.)
 

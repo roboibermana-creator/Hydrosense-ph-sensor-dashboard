@@ -77,8 +77,13 @@ static uint32_t hitungUlang() {
 }
 
 // waktu = 0: dicatat saat diterima server; selain itu dipakai sebagai waktu data.
-static void rainKirim(time_t waktu = 0) {
-  uint32_t tipsKirim = tipsSejakKirim;
+// selang = true: rain_mm_10min = ketukan sejak kiriman sebelumnya, lalu hitungan selang di-nol-kan
+// (juga bila kiriman masuk antrean SD, karena nilainya sudah ada di antrean). false = kiriman
+// penutup hari: rain_mm_10min = 0 dan hitungan selang tidak disentuh.
+static void rainKirim(time_t waktu = 0, bool selang = true) {
+  uint32_t tipsKirim = selang ? tipsSejakKirim : 0;
+  if (selang)
+    tipsSejakKirim = 0;
   String payload = "{\"rain_mm_10min\":" + String(tipsKirim * mmPerTip, 2) +
                    ",\"rain_mm_per_hour\":" + String(mmJam, 1) +
                    ",\"rain_mm_today\":" + String(mmHari, 1);
@@ -116,7 +121,7 @@ static void perbarui(unsigned long &slotTerkirim) {
     } else if (hari != hariSekarang) {
       // Total akhir hari kemarin dikirim dulu (bertanggal 23.59.59) sebelum di-nol-kan.
       if (tipsHariIni > 0)
-        rainKirim((time_t)(hari * 86400UL - RAIN_TZ_OFFSET_S - 1));
+        rainKirim((time_t)(hari * 86400UL - RAIN_TZ_OFFSET_S - 1), false);
       tipsHariIni = 0;
       hariSekarang = hari;
       hariBerganti = true;
