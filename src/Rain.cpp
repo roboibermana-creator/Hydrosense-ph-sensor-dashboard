@@ -109,6 +109,11 @@ static void perbarui(unsigned long &slotTerkirim) {
   portEXIT_CRITICAL(&rainMux);
   uint32_t delta = total - tipsSnapshot;
   tipsSnapshot = total;
+  if (delta > RAIN_MAKS_KETUKAN_MENIT) {
+    Serial.printf("[RAIN] %u ketukan/menit melebihi batas wajar, dilaporkan %u (bukan hujan nyata?)\n",
+                  (unsigned)delta, (unsigned)RAIN_MAKS_KETUKAN_MENIT);
+    delta = RAIN_MAKS_KETUKAN_MENIT;
+  }
 
   // Batas hari: nol-kan total saat hari lokal berganti (jam harus valid).
   bool hariBerganti = false;

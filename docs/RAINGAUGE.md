@@ -66,6 +66,10 @@ Kategori di dashboard (klasifikasi BMKG):
 (Ambang ini ada di [rain.js](dashboardmonitoringhydrosense/js/rain.js); cek ulang
 dengan publikasi BMKG terbaru bila dipakai di laporan resmi.)
 
+**Batas wajar:** ketukan yang dilaporkan dipotong maksimal `RAIN_MAKS_KETUKAN_MENIT` (12) per
+menit, setara 281 mm/jam. Menuang air sekaligus tidak akan menaikkan mm/jam atau total hari
+ini di atas itu. Hitungan mentah untuk kalibrasi `B`/`E` dan perintah `Y` tidak dipotong.
+
 ## 4. Kalibrasi `RAIN_MM_PER_TIP`
 
 Spesifikasi menyebut 0,28 mm, tetapi uji 300 mL (lihat bawah) memberi 0,39 mm. Cara memastikan:

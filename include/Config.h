@@ -69,6 +69,11 @@
 #define RAIN_LUAS_CORONG_MM2 (110.0f * 50.0f)
 #define RAIN_DEBOUNCE_MS 300 // jarak minimal antar ketukan (ember tidak bisa lebih cepat)
 #define RAIN_MIN_LOW_MS 20   // kontak harus LOW selama ini; gangguan 50 Hz LOW-nya < 20 ms
+// Batas wajar ketukan per MENIT untuk pelaporan: 12 x 0,39 mm x 60 = 281 mm/jam (rekor dunia
+// ~305 mm/jam). Lebih dari ini = bukan hujan (uji tuang air, pantulan kontak, gangguan) dan
+// dipotong agar mm/jam, total hari ini, dan kiriman 10 menit tidak membengkak. Kalibrasi B/E
+// memakai hitungan mentah, tidak terpengaruh. Naikkan bila mm/ketukan dikecilkan banyak.
+#define RAIN_MAKS_KETUKAN_MENIT 12
 #define ZONA_WAKTU_S (8 * 3600) // WITA: dipakai jadwal jam siklus & "hari ini" rain gauge
 #define RAIN_TZ_OFFSET_S ZONA_WAKTU_S
 
