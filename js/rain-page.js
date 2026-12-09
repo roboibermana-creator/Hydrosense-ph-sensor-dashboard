@@ -1,10 +1,10 @@
 // Halaman Rain Gauge: intensitas & akumulasi hujan, ringkasan, dan grafik riwayat.
 // Data: kolom rain_* di tabel 'Hydrosense table' (baris yang rain_mm_per_hour-nya terisi).
-import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209a";
-import { drawSeries } from "./chart.js?v=20261209a";
-import { setelan } from "./batas.js?v=20261209a";
-import { rainKategori } from "./rain.js?v=20261209a";
-import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209a";
+import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209b";
+import { drawSeries } from "./chart.js?v=20261209b";
+import { setelan } from "./batas.js?v=20261209b";
+import { rainKategori } from "./rain.js?v=20261209b";
+import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209b";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit
@@ -20,8 +20,8 @@ function paintChart() {
   if (!canvas || !canvas.offsetParent) return; // halaman sedang disembunyikan
   drawSeries(
     canvas,
-    rows.map((r) => ({ t: r.t, v: r.today ?? 0 })),
-    { decimals: 1, unit: " mm", yMin: setelan("rain").yMin, yMax: setelan("rain").yMax },
+    rows.map((r) => ({ t: r.t, v: r.mmHour ?? 0 })),
+    { decimals: 1, unit: " mm/jam", yMin: setelan("rain").yMin, yMax: setelan("rain").yMax },
   );
 }
 

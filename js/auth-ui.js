@@ -1,7 +1,7 @@
 // Tombol Masuk/Keluar di header + dialog login. Masuk/keluar memuat ulang halaman supaya
 // modul yang sesuai peran dimuat dari awal.
-import { el } from "./core.js?v=20261209a";
-import { login, logout } from "./auth.js?v=20261209a";
+import { el } from "./core.js?v=20261209b";
+import { login, logout } from "./auth.js?v=20261209b";
 
 const LABEL = { visitor: "HANYA LIHAT", tamu: "TAMU", operator: "OPERATOR" };
 

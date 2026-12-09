@@ -1,5 +1,5 @@
 // ---------- Jadwal siklus mode otomatis (kolom jadwal di tabel devices) ----------
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261209a";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261209b";
 
 export function initSchedule() {
   const SCHED_TABLE = "devices"; // kolom jadwal di baris alat

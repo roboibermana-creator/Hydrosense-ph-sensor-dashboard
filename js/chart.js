@@ -1,5 +1,5 @@
 // Grafik garis sederhana + tooltip nilai saat kursor / jari di atas grafik.
-import { formatTime } from "./core.js?v=20261209a";
+import { formatTime } from "./core.js?v=20261209b";
 
 const hoverState = new WeakMap(); // canvas -> { pts, decimals, unit }
 

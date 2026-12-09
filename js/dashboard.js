@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209a";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209a";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209b";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209b";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261209a";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209a";
+} from "./range.js?v=20261209b";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209b";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -64,10 +64,10 @@ async function getLevelHistory() {
   return baris.map((r) => ({ timestamp: r.timestamp, wl: keCm(r.water_level) }));
 }
 
-// Akumulasi hujan hari ini (mm) untuk tab "Hujan".
+// Curah hujan per jam (mm/jam, jendela 60 menit) untuk tab "Hujan".
 async function getRainHistory() {
-  const baris = await riwayat("hujan", "timestamp, rain_mm_today", "rain_mm_today");
-  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_today) }));
+  const baris = await riwayat("hujan", "timestamp, rain_mm_per_hour", "rain_mm_per_hour");
+  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_per_hour) }));
 }
 
 async function muatBatasKolam() {
@@ -504,7 +504,7 @@ const HMI_LIMIT = {
   ph: { min: 6, max: 9, label: "pH terukur", unit: "", dec: 2 },
   tss: { max: 200, label: "TSS (mg/L)", unit: " mg/L", dec: 1 },
   wl: { min: 20, label: "Tinggi air (cm)", unit: " cm", dec: 0 },
-  rain: { label: "Akumulasi hujan hari ini (mm)", unit: " mm", dec: 1 },
+  rain: { label: "Curah hujan per jam (mm/jam)", unit: " mm/jam", dec: 1 },
   all: { label: "Semua parameter", unit: "", dec: 1 },
 };
 const hmiState = { metric: "ph", entries: [], levelEntries: [], rainEntries: [], pts: [], hidden: new Set() };
@@ -761,7 +761,7 @@ function hmiPaintChart() {
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (lim.min !== undefined) lo = Math.min(lo, lim.min);
   if (lim.max !== undefined) hi = Math.max(hi, lim.max);
-  if (m === "rain") lo = 0; // akumulasi hari ini selalu dari nol
+  if (m === "rain") lo = 0; // curah hujan tidak negatif
   const rapi = rentangRapi(lo, hi, SPAN_MIN[m]);
   [lo, hi] = rentangSumbu(m, rapi.lo, rapi.hi);
   const bagi = lo === rapi.lo && hi === rapi.hi ? rapi.bagi : 5;
