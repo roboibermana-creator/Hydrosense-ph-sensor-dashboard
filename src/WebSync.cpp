@@ -311,6 +311,10 @@ void cekRainCalDariWeb() {
     rainKalibrasiMulai();
     sukses = true;
     pesan = "Kalibrasi dimulai. Tuang air takaran pelan-pelan (2-3 menit), lalu tekan SELESAI.";
+  } else if (perintah == "nolkan") {
+    rainNolkanHariIni(); // total "hari ini" di alat (NVS); riwayat di database dihapus terpisah
+    sukses = true;
+    pesan = "Total hujan hari ini di alat dinolkan.";
   } else if (perintah == "batal") {
     rainKalibrasiSelesai();
     sukses = true;
