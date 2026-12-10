@@ -162,3 +162,11 @@ dipulihkan dari angka dashboard.
 
 Kabel sensor ke **GPIO4** dan GND (pull-up internal, 3,3 V saja). Lihat
 [WIRING.md](WIRING.md).
+
+## Saringan ketukan sedikit (angin/gangguan)
+- Firmware (`RAIN_KONFIRMASI_KETUKAN`=3, `RAIN_KONFIRMASI_MENIT`=10): ketukan ditahan dulu. Bila dalam
+  10 menit sejak ketukan pertama terkumpul minimal 3 ketukan, semuanya dihitung dan hujan dianggap aktif
+  (ketukan berikutnya langsung dihitung sampai 10 menit tanpa ketukan). Bila kurang dari 3, dibuang.
+- Dashboard: slot 10 menit dengan kurang dari 3 ketukan (<1,17 mm) dianggap 0 di grafik, angka per 10 menit,
+  akumulasi hari ini (jumlah slot tersaring sejak 00:00 WITA), dan per jam (6 slot terakhir).
+- Konsekuensi: gerimis sangat tipis (<3 ketukan per 10 menit) tidak tercatat.

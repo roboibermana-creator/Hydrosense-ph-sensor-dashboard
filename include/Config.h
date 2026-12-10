@@ -74,6 +74,10 @@
 // dipotong agar mm/jam, total hari ini, dan kiriman 10 menit tidak membengkak. Kalibrasi B/E
 // memakai hitungan mentah, tidak terpengaruh. Naikkan bila mm/ketukan dikecilkan banyak.
 #define RAIN_MAKS_KETUKAN_MENIT 12
+// Saringan konfirmasi: ketukan baru dihitung bila minimal RAIN_KONFIRMASI_KETUKAN ketukan
+// muncul dalam RAIN_KONFIRMASI_MENIT menit sejak ketukan pertama (ketukan tunggal = angin/gangguan).
+#define RAIN_KONFIRMASI_KETUKAN 3
+#define RAIN_KONFIRMASI_MENIT 10
 #define ZONA_WAKTU_S (8 * 3600) // WITA: dipakai jadwal jam siklus & "hari ini" rain gauge
 #define RAIN_TZ_OFFSET_S ZONA_WAKTU_S
 

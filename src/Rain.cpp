@@ -53,6 +53,9 @@ static portMUX_TYPE rainMux = portMUX_INITIALIZER_UNLOCKED;
 static float mmJam = 0, mmHari = 0;
 static uint32_t tipsSejakKirim = 0; // ketukan sejak kiriman terakhir = hujan dalam selang 10 menit
 static float mmPerTip = RAIN_MM_PER_TIP; // bisa diubah dari Serial (disimpan di NVS)
+static uint32_t tertahan = 0, tipsDibuang = 0; // ketukan menunggu konfirmasi / total yang dibuang
+static uint8_t umurTertahan = 0, menitSepi = 0;
+static bool hujanAktif = false;
 static uint32_t tipsKalibrasiAwal = 0;
 static bool kalibrasiJalan = false;
 
@@ -113,6 +116,33 @@ static void perbarui(unsigned long &slotTerkirim) {
     Serial.printf("[RAIN] %u ketukan/menit melebihi batas wajar, dilaporkan %u (bukan hujan nyata?)\n",
                   (unsigned)delta, (unsigned)RAIN_MAKS_KETUKAN_MENIT);
     delta = RAIN_MAKS_KETUKAN_MENIT;
+  }
+
+  // Saringan konfirmasi: ketukan sedikit dalam 10 menit dianggap angin/gangguan.
+  if (hujanAktif) {
+    menitSepi = delta > 0 ? 0 : menitSepi + 1;
+    if (menitSepi >= RAIN_KONFIRMASI_MENIT)
+      hujanAktif = false;
+  } else {
+    tertahan += delta;
+    if (tertahan > 0)
+      umurTertahan++;
+    if (tertahan >= RAIN_KONFIRMASI_KETUKAN) {
+      delta = tertahan; // hitung semua ketukan yang tadi ditahan
+      tertahan = 0;
+      umurTertahan = 0;
+      hujanAktif = true;
+      menitSepi = 0;
+    } else {
+      delta = 0;
+      if (tertahan > 0 && umurTertahan >= RAIN_KONFIRMASI_MENIT) {
+        Serial.printf("[RAIN] %u ketukan tunggal dibuang (kurang dari %d dalam %d menit)\n",
+                      (unsigned)tertahan, RAIN_KONFIRMASI_KETUKAN, RAIN_KONFIRMASI_MENIT);
+        tipsDibuang += tertahan;
+        tertahan = 0;
+        umurTertahan = 0;
+      }
+    }
   }
 
   // Batas hari: nol-kan total saat hari lokal berganti (jam harus valid).
@@ -215,7 +245,8 @@ void rainKalibrasiSelesai() { kalibrasiJalan = false; }
 
 void rainCetakStatus() {
   Serial.printf("[RAIN] GPIO%d | %.3f mm/ketukan | total ketukan sejak boot %u | "
-                "hari ini %u ketukan = %.1f mm | 60 menit terakhir %.1f mm\n",
+                "hari ini %u ketukan = %.1f mm | 60 menit terakhir %.1f mm | ditahan %u, dibuang %u\n",
                 RAIN_PIN, (double)mmPerTip, (unsigned)ketukanTotal(),
-                (unsigned)tipsHariIni, (double)mmHari, (double)mmJam);
+                (unsigned)tipsHariIni, (double)mmHari, (double)mmJam, (unsigned)tertahan,
+                (unsigned)tipsDibuang);
 }
