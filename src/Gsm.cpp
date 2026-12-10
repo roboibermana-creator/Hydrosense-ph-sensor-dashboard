@@ -59,6 +59,22 @@ static void lepas() {
   pemegangSejak = 0;
 }
 
+// ---- Penjaga koneksi bertingkat ----
+// Modem sering melapor "tersambung" padahal sesi datanya basi (NAT/CGNAT operator): semua request
+// gagal tetapi `online` tetap true. Maka request gagal berturut-turut dihitung di gsmHttp():
+//   tingkat 1: tutup soket + putus-sambung data (gprsDisconnect lalu sambungkan() ulang penuh)
+//   tingkat 2: bila gagal lagi dalam PULIH_JENDELA_MS sesudah tingkat 1 -> restart modem (CFUN=1,1)
+// Pemicu: GAGAL_UNTUK_PULIH request gagal berturut-turut, ATAU tidak ada request berhasil selama
+// TANPA_SUKSES_MS sementara ada yang gagal. Hanya dihitung bila jam sistem valid (kalau jam belum
+// tersinkron, semua request gagal dan memutus data tidak akan membantu).
+static const int GAGAL_UNTUK_PULIH = 4;
+static const unsigned long TANPA_SUKSES_MS = 180000UL;
+static const unsigned long PULIH_JENDELA_MS = 600000UL;
+static volatile int gagalBeruntun = 0;
+static volatile unsigned long suksesTerakhirMs = 0;
+static unsigned long pulihTerakhirMs = 0;
+static int jumlahPulihData = 0, jumlahPulihModem = 0;
+
 bool gsmSiap() { return online; }
 int gsmRssiDbm() { return rssiDbm; }
 const char *gsmStatusTeks() { return statusTeks; }
@@ -209,6 +225,38 @@ static void gpsLangkah() {
   gpsBerikut = 0; // kirim sekarang
 }
 
+// Dipanggil dari gsmTask saat penjaga memicu. Memegang mutex modem selama pemulihan; request
+// lain yang antre akan gagal cepat/menunggu lalu berjalan setelah koneksi pulih.
+static void pulihkanKoneksi() {
+  if (xSemaphoreTake(gsmMutex, pdMS_TO_TICKS(30000)) != pdTRUE)
+    return;
+  bool restartModem = pulihTerakhirMs != 0 && millis() - pulihTerakhirMs < PULIH_JENDELA_MS;
+  pegang("gsmTask: pulihkan");
+  klien.stop();
+  if (!restartModem) {
+    jumlahPulihData++;
+    Serial.printf("[GSM] Pemulihan tingkat 1 (#%d): request gagal terus, putus-sambung data\n",
+                  jumlahPulihData);
+    setStatus("pulih: sambung ulang data");
+    modem.gprsDisconnect();
+  } else {
+    jumlahPulihModem++;
+    Serial.printf("[GSM] Pemulihan tingkat 2 (#%d): masih gagal sesudah sambung ulang, restart modem\n",
+                  jumlahPulihModem);
+    setStatus("pulih: restart modem");
+    modem.sendAT("+CFUN=1,1");
+    modem.waitResponse(10000L);
+    vTaskDelay(pdMS_TO_TICKS(8000)); // beri waktu modem benar-benar mati/boot sebelum dites
+    tungguAT(30000);                 // gagal pun tak apa: sambungkan() menekan PWRKEY bila perlu
+  }
+  pulihTerakhirMs = millis();
+  gagalBeruntun = 0;
+  suksesTerakhirMs = millis();
+  online = false; // loop utama menjalankan sambungkan() penuh
+  lepas();
+  xSemaphoreGive(gsmMutex);
+}
+
 static void gsmTask(void *) {
   // Buffer terima bawaan 256 byte: balasan modem yang besar (sertifikat TLS, >1 KB) bisa kehilangan
   // byte, lalu TinyGSM menunggu byte yang tidak pernah datang (macet tanpa batas). Harus sebelum begin().
@@ -234,6 +282,8 @@ static void gsmTask(void *) {
       if (ok) {
         online = true;
         pernahOnline = true;
+        gagalBeruntun = 0;
+        suksesTerakhirMs = millis();
         cekBerikut = millis() + 15000UL;
       } else {
         Serial.printf("[GSM] %s -- coba lagi 20 dtk\n", statusTeks);
@@ -255,6 +305,10 @@ static void gsmTask(void *) {
         xSemaphoreGive(gsmMutex);
       }
     }
+    // Penjaga: sesi data basi (modem "tersambung" tapi request gagal terus) -> pulihkan bertingkat.
+    if (online && (gagalBeruntun >= GAGAL_UNTUK_PULIH ||
+                   (gagalBeruntun > 0 && millis() - suksesTerakhirMs > TANPA_SUKSES_MS)))
+      pulihkanKoneksi();
     gpsLangkah();
     vTaskDelay(pdMS_TO_TICKS(500));
   }
@@ -285,6 +339,8 @@ void gsmCetakStatus() {
                   t > 1700000000L ? "tersinkron" : "BELUM tersinkron (semua request ke Supabase gagal)");
     Serial.printf("Sinyal terakhir : %d dBm\n", (int)rssiDbm);
     Serial.printf("Gagal terakhir  : %s\n", alasanGagal);
+    Serial.printf("Penjaga         : gagal beruntun %d (pemicu %d), pemulihan data %d x, restart modem %d x\n",
+                  (int)gagalBeruntun, GAGAL_UNTUK_PULIH, jumlahPulihData, jumlahPulihModem);
     unsigned long sejak = pemegangSejak;
     if (sejak)
       Serial.printf("Pemegang modem  : %s (sudah %lu dtk)\n", pemegang, (millis() - sejak) / 1000UL);
@@ -488,13 +544,24 @@ int gsmHttp(const char *metode, const String &path, const String &header, const 
   pegang(ket);
   unsigned long t0 = millis();
   int kode = satuPermintaan(metode, path, header, badan, resp);
-  if (kode <= 0) { // soket basi (server menutup koneksi diam): buang lalu coba sekali lagi
+  // Soket basi (server menutup koneksi diam): buang lalu coba sekali lagi. Bila sudah ada request
+  // gagal berturut-turut, sesi data kemungkinan mati: jangan buang ~35 dtk lagi untuk percobaan
+  // kedua yang menahan semua request lain (termasuk heartbeat); biar penjaga yang memulihkan.
+  if (kode <= 0 && gagalBeruntun < 2) {
     klien.stop();
     resp = "";
     kode = satuPermintaan(metode, path, header, badan, resp);
   }
   if (kode <= 0)
     klien.stop();
+  if (kode > 0) {
+    gagalBeruntun = 0;
+    suksesTerakhirMs = millis();
+  } else if (time(nullptr) > 1700000000L) {
+    if (gagalBeruntun == 0)
+      suksesTerakhirMs = millis(); // hitung "tanpa sukses" sejak kegagalan pertama, bukan sejak sukses lama
+    gagalBeruntun++;
+  }
   if (millis() - t0 > 5000UL)
     Serial.printf("[GSM] Request lambat: %s -> %d (%lu ms)\n", ket, kode, millis() - t0);
   lepas();
