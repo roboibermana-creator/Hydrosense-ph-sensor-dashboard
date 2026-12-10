@@ -89,9 +89,17 @@ export const kunciRentang = () =>
 
 export const onRentangBerubah = (fn) => pendengar.push(fn);
 
+// Teks tombol pembuka pemilih. Tombol dengan data-label (kartu tren) menampilkan label itu,
+// ditambah rentang terpilih bila bukan "Terbaru"; selain itu teks rentang saja.
+function teksTombol(b) {
+  const label = b.dataset.label;
+  if (!label) return "🕒 " + labelRentang();
+  return pilihan.key === "terbaru" ? "🕒 " + label : "🕒 " + label + ": " + labelRentang();
+}
+
 function ganti(baru) {
   pilihan = baru;
-  document.querySelectorAll(".rentang-btn").forEach((b) => (b.textContent = "🕒 " + labelRentang()));
+  document.querySelectorAll(".rentang-btn").forEach((b) => (b.textContent = teksTombol(b)));
   dialog?.close();
   pendengar.forEach((fn) => fn());
 }
@@ -152,7 +160,8 @@ export function pasangPemilih() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "hmi-btn rentang-btn";
-    b.textContent = "🕒 " + labelRentang();
+    if (host.dataset.label) b.dataset.label = host.dataset.label;
+    b.textContent = teksTombol(b);
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       buka();

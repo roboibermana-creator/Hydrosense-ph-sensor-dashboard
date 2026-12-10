@@ -356,6 +356,28 @@
   display: flex;
   gap: 4px;
 }
+/* Kartu tren: judul di atas; di bawahnya tab (kiri) sejajar dengan tombol aksi (kanan). */
+.hmi-trend > .panel-h {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.trend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 4px 18px 10px;
+  border-bottom: 1px solid #e6e9ec;
+}
+.trend-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
 .hmi-tabs button {
   padding: 5px 14px;
   color: var(--mint);

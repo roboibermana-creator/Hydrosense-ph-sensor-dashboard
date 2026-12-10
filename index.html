@@ -290,6 +290,8 @@
             <section class="hmi-card hmi-trend">
               <div class="panel-h">
                 <h2>TREN KUALITAS AIR</h2>
+              </div>
+              <div class="trend-bar">
                 <div class="hmi-tabs" id="dashChartTabs" role="tablist">
                   <button type="button" data-metric="all">Semua</button
                   ><button type="button" class="on" data-metric="ph">pH</button
@@ -297,9 +299,11 @@
                   ><button type="button" data-metric="wl">Level</button
                   ><button type="button" data-metric="rain">Hujan</button>
                 </div>
-                <span class="pilih-rentang"></span>
-                <button type="button" class="hmi-btn" id="aturGrafik" data-min-role="operator">Atur grafik</button>
-                <button type="button" class="hmi-btn" id="eksporBuka" title="Unduh data pH dan TSS ke Excel">Ekspor Excel</button>
+                <div class="trend-aksi">
+                  <span class="pilih-rentang" data-label="Filter Date"></span>
+                  <button type="button" class="hmi-btn" id="aturGrafik" data-min-role="operator">Atur grafik</button>
+                  <button type="button" class="hmi-btn" id="eksporBuka" title="Unduh data pH dan TSS ke Excel">Ekspor Excel</button>
+                </div>
               </div>
               <div class="hmi-chart">
                 <canvas id="dashChart" aria-label="Grafik tren kualitas air"></canvas>
