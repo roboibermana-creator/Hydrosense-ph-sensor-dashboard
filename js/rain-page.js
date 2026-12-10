@@ -1,14 +1,15 @@
 // Halaman Rain Gauge: intensitas & akumulasi hujan, ringkasan, dan grafik riwayat.
 // Data: kolom rain_* di tabel 'Hydrosense table' (baris yang rain_mm_per_hour-nya terisi).
-import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261210a";
-import { drawSeries } from "./chart.js?v=20261210a";
-import { setelan } from "./batas.js?v=20261210a";
-import { rainKategori, rainKategoriHari } from "./rain.js?v=20261210a";
-import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261210a";
+import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261210b";
+import { drawSeries } from "./chart.js?v=20261210b";
+import { setelan } from "./batas.js?v=20261210b";
+import { rainKategori, rainKategoriHari, saringSlot, hujanTersaring } from "./rain.js?v=20261210b";
+import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261210b";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit
-let rows = []; // [{ t, mmHour, mm10, today }] urut waktu naik
+let rows = [];
+let tersaring = null; // { hari, jam } dari slot 10 menit yang sudah disaring // [{ t, mmHour, mm10, today }] urut waktu naik
 
 const set = (id, text) => {
   const e = el(id);
@@ -42,11 +43,12 @@ function render() {
     return;
   }
   const fresh = Date.now() - last.t < FRESH_MS;
-  const hari = last.today ?? 0;
-  const [, kategori] = rainKategori(last.mmHour);
+  const hari = tersaring ? tersaring.hari : (last.today ?? 0);
+  const mmJam = tersaring ? tersaring.jam : last.mmHour;
+  const [, kategori] = rainKategori(mmJam);
   set("rainTodayP", hari.toFixed(1));
   set("rainCatTodayP", fresh ? rainKategoriHari(hari)[1] : "DATA LAMA");
-  set("rainNowP", last.mmHour.toFixed(1));
+  set("rainNowP", mmJam.toFixed(1));
   set("rainCatP", fresh ? kategori : "DATA LAMA");
   set("rainLiveP", fresh ? "LIVE" : "OFFLINE");
   set("rainUpdP", formatTime(last.t));
@@ -90,10 +92,15 @@ async function load() {
     .map((r) => ({
       t: parseTimestamp(r.timestamp),
       mmHour: numeric(r.rain_mm_per_hour),
-      mm10: numeric(r.rain_mm_10min),
+      mm10: saringSlot(numeric(r.rain_mm_10min)),
       today: numeric(r.rain_mm_today),
     }))
     .filter((r) => r.t !== null && r.mmHour !== null);
+  try {
+    tersaring = await hujanTersaring();
+  } catch (e) {
+    tersaring = null;
+  }
   render();
 }
 

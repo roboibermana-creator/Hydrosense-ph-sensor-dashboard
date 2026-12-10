@@ -69,3 +69,10 @@ export const formatDate = (value) => {
     timeZone: "Asia/Makassar",
   });
 };
+
+const RAIN_MM_PER_TIP = 0.39;
+export const RAIN_MIN_KETUKAN = 3;
+export function saringSlot(mm10) {
+  if (mm10 === null || mm10 === undefined) return null;
+  return mm10 < RAIN_MIN_KETUKAN * RAIN_MM_PER_TIP - 0.01 ? 0 : mm10;
+}

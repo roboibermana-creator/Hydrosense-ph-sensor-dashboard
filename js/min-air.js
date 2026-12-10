@@ -2,7 +2,7 @@
 // Alat membaca kolom ini tiap ~30 dtk (firmware Kolam.cpp). Maksimum = jarak sensor ke dasar kolam;
 // minimal = di bawah ini siklus otomatis ditolak ("air kolam kering").
 // Hanya operator yang boleh menyimpan (penjaga DB, migrasi 0014).
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261210a";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261210b";
 
 const MAKS_MIN_CM = 10; // tinggi maksimum minimal yang diterima alat
 const MAKS_MAKS_CM = 500; // = RADAR_RANGE_CM di firmware

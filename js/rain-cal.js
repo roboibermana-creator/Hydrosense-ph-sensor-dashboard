@@ -1,7 +1,7 @@
 // Kalibrasi rain gauge dari dashboard (tanpa Serial Monitor): perintah mulai | selesai | batal
 // dikirim ke device_commands (type=rain_cal). Alat menghitung mm per ketukan dari volume yang
 // dituang (rumus sama dengan perintah Serial B/E) lalu membalas lewat kolom status/pesan.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261210a";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261210b";
 
 export function initRainCal() {
   if (!el("btnRainCalMulai")) return;

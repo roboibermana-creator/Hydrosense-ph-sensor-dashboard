@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261210a";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261210a";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state, saringSlot } from "./core.js?v=20261210b";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261210b";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261210a";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261210a";
+} from "./range.js?v=20261210b";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261210b";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
@@ -67,7 +67,7 @@ async function getLevelHistory() {
 // Hujan per selang 10 menit (mm) untuk tab "Hujan".
 async function getRainHistory() {
   const baris = await riwayat("hujan", "timestamp, rain_mm_10min", "rain_mm_10min");
-  return baris.map((r) => ({ timestamp: r.timestamp, rain: numeric(r.rain_mm_10min) }));
+  return baris.map((r) => ({ timestamp: r.timestamp, rain: saringSlot(numeric(r.rain_mm_10min)) }));
 }
 
 async function muatBatasKolam() {

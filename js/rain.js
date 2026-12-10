@@ -1,6 +1,6 @@
 // Kartu curah hujan (kolom rain_* di tabel 'Hydrosense table').
-import { supabase, numeric, parseTimestamp } from "./core.js?v=20261210a";
-import { hmiSetKpi, jamData } from "./dashboard.js?v=20261210a";
+import { supabase, numeric, parseTimestamp, saringSlot, RAIN_MIN_KETUKAN } from "./core.js?v=20261210b";
+import { hmiSetKpi, jamData } from "./dashboard.js?v=20261210b";
 
 
 // ---------------- Rain gauge (kolom rain_* di "Hydrosense table") ----------------
@@ -11,6 +11,33 @@ import { hmiSetKpi, jamData } from "./dashboard.js?v=20261210a";
 //  Per hari (mm/24 jam): <5 gerimis, 5-20 ringan, 20-50 sedang, 50-100 lebat,
 //    100-150 sangat lebat, >150 ekstrem.
 const RAIN_TABLE = "Hydrosense table";
+
+// Saringan angin/gangguan: ketukan sedikit dalam satu selang 10 menit tidak diakumulasi.
+// Slot dengan kurang dari RAIN_MIN_KETUKAN ketukan (mm per ketukan = RAIN_MM_PER_TIP) dianggap 0.
+export { saringSlot, RAIN_MIN_KETUKAN };
+// Akumulasi hari ini (sejak 00:00 WITA) & 60 menit terakhir dari slot 10 menit yang sudah disaring.
+export async function hujanTersaring() {
+  const WITA = 8 * 3600000;
+  const awalHari = Math.floor((Date.now() + WITA) / 86400000) * 86400000 - WITA;
+  const { data, error } = await supabase
+    .from(RAIN_TABLE)
+    .select("timestamp, rain_mm_10min")
+    .not("rain_mm_per_hour", "is", null)
+    .not("rain_mm_10min", "is", null)
+    .gte("timestamp", new Date(awalHari).toISOString())
+    .order("timestamp", { ascending: true })
+    .limit(1000);
+  if (error) throw error;
+  let hari = 0;
+  let jam = 0;
+  for (const r of data || []) {
+    const mm = saringSlot(numeric(r.rain_mm_10min)) ?? 0;
+    const t = parseTimestamp(r.timestamp);
+    hari += mm;
+    if (t !== null && Date.now() - t < 3600000) jam += mm;
+  }
+  return { hari, jam };
+}
 export function rainKategori(mm) {
   if (mm <= 0) return ["ok", "TIDAK HUJAN"];
   if (mm < 1) return ["ok", "GERIMIS"];
@@ -48,13 +75,21 @@ async function refreshRain() {
     if (!row || mm === null) throw new Error("kosong");
     // Angka utama = akumulasi harian (kategori BMKG 24 jam di pil). Di bawahnya hujan per
     // 10 menit dan intensitas per jam (jendela 60 menit alat), semuanya dari baris terakhir.
-    const hari = numeric(row.rain_mm_today) ?? 0;
-    const mm10 = numeric(row.rain_mm_10min);
+    let hari = numeric(row.rain_mm_today) ?? 0;
+    let mmJam = mm;
+    const mm10 = saringSlot(numeric(row.rain_mm_10min));
+    try {
+      const t = await hujanTersaring(); // akumulasi tanpa slot ber-ketukan sedikit
+      hari = t.hari;
+      mmJam = t.jam;
+    } catch (e) {
+      console.warn("Saringan hujan gagal, pakai angka alat:", e.message);
+    }
     const [st, txt] = fresh ? rainKategoriHari(hari) : ["offline", "DATA LAMA"];
     hmiSetKpi("kpiRain", "rainPill", st, txt);
     set("rainToday", hari.toFixed(1));
     set("rain10", mm10 === null ? "-" : mm10.toFixed(2));
-    set("rainNow", mm.toFixed(1));
+    set("rainNow", mmJam.toFixed(1));
     set("rainStatusText", fresh ? "Online" : "Tidak update");
     set("rainLastUpdate", jamData(row.timestamp));
     document.getElementById("rainFill").style.width = Math.min(100, hari) + "%"; // skala 0-100 mm/hari
