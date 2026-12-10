@@ -1,7 +1,7 @@
 // Status valve & pompa untuk kartu Aktuator di Dashboard Utama (hanya baca).
 // Di mode operator ini diisi oleh control.js; di mode tamu control.js tidak dimuat.
-import { supabase, DEVICE_ID, el } from "./core.js?v=20261209c";
-import { alatSegar } from "./alat-status.js?v=20261209c";
+import { supabase, DEVICE_ID, el } from "./core.js?v=20261210a";
+import { alatSegar } from "./alat-status.js?v=20261210a";
 
 // Batas offline: lihat alatSegar() di core.js.
 

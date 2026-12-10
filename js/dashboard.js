@@ -1,11 +1,11 @@
 // Dashboard Utama: ambil data sensor, kartu KPI, grafik, alarm, polling.
-import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261209c";
-import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261209c";
+import { supabase, DEVICE_ID, numeric, parseTimestamp, formatTime, state } from "./core.js?v=20261210a";
+import { registerHover, smoothPath, rentangRapi, desimalSkala } from "./chart.js?v=20261210a";
 import {
   batasRentang, labelRentang, kunciRentang, onRentangBerubah, pasangPemilih,
   ambilSemua, ringkas, fmtTanggalJam,
-} from "./range.js?v=20261209c";
-import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261209c";
+} from "./range.js?v=20261210a";
+import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261210a";
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
