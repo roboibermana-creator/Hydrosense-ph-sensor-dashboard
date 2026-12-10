@@ -2,6 +2,9 @@
 -- Tiap pembacaan = satu jendela sampling (baca_sensor_detik) + trimmed mean, dikirim sebagai
 -- satu data. JALANKAN MANUAL di SQL Editor project vupbropaxsqireeullbm. Aman dijalankan ulang.
 alter table public.devices add column if not exists jumlah_baca integer not null default 1;
+-- guard_devices di bawah merujuk batas_grafik (0019). Tanpa kolom ini SEMUA update dari alat
+-- (heartbeat) ditolak dan alat tampak offline, jadi pastikan kolomnya ada.
+alter table public.devices add column if not exists batas_grafik jsonb;
 alter table public.devices drop constraint if exists devices_jumlah_baca_check;
 alter table public.devices add constraint devices_jumlah_baca_check check (jumlah_baca between 1 and 10);
 
