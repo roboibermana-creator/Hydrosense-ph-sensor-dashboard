@@ -36,30 +36,33 @@ async function refreshRain() {
   try {
     const { data, error } = await supabase
       .from(RAIN_TABLE)
-      .select("timestamp, rain_mm_10min")
-      .not("rain_mm_10min", "is", null)
+      .select("timestamp, rain_mm_10min, rain_mm_per_hour, rain_mm_today")
+      .not("rain_mm_per_hour", "is", null)
       .order("timestamp", { ascending: false })
       .limit(1);
     if (error) throw error;
     const row = data && data[0];
     const ms = parseTimestamp(row?.timestamp);
     const fresh = ms !== null && Date.now() - ms < 15 * 60000;
-    const mm10 = numeric(row?.rain_mm_10min);
-    if (!row || mm10 === null) throw new Error("kosong");
-    // Sementara hanya data per 10 menit yang ditampilkan. Kategori BMKG per jam dipakai pada
-    // intensitas setara (mm per 10 menit x 6), supaya semua angka berasal dari satu data.
-    const mm = mm10 * 6;
-    const [st, txt] = fresh ? rainKategori(mm) : ["offline", "DATA LAMA"];
+    const mm = numeric(row?.rain_mm_per_hour);
+    if (!row || mm === null) throw new Error("kosong");
+    // Angka utama = akumulasi harian (kategori BMKG 24 jam di pil). Di bawahnya hujan per
+    // 10 menit dan intensitas per jam (jendela 60 menit alat), semuanya dari baris terakhir.
+    const hari = numeric(row.rain_mm_today) ?? 0;
+    const mm10 = numeric(row.rain_mm_10min);
+    const [st, txt] = fresh ? rainKategoriHari(hari) : ["offline", "DATA LAMA"];
     hmiSetKpi("kpiRain", "rainPill", st, txt);
+    set("rainToday", hari.toFixed(1));
+    set("rain10", mm10 === null ? "-" : mm10.toFixed(2));
     set("rainNow", mm.toFixed(1));
-    set("rainToday", mm10.toFixed(2));
     set("rainStatusText", fresh ? "Online" : "Tidak update");
     set("rainLastUpdate", jamData(row.timestamp));
-    document.getElementById("rainFill").style.width = Math.min(100, (mm / 20) * 100) + "%";
+    document.getElementById("rainFill").style.width = Math.min(100, hari) + "%"; // skala 0-100 mm/hari
   } catch (e) {
     hmiSetKpi("kpiRain", "rainPill", "offline", "NO DATA");
     set("rainNow", "-");
     set("rainToday", "-");
+    set("rain10", "-");
     set("rainNow", "-");
     set("rainStatusText", "Belum ada");
   }

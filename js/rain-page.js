@@ -3,7 +3,7 @@
 import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261209c";
 import { drawSeries } from "./chart.js?v=20261209c";
 import { setelan } from "./batas.js?v=20261209c";
-import { rainKategori } from "./rain.js?v=20261209c";
+import { rainKategori, rainKategoriHari } from "./rain.js?v=20261209c";
 import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261209c";
 
 const LIMIT = 120;
@@ -25,14 +25,15 @@ function paintChart() {
   );
 }
 
-// Sementara hanya data per 10 menit (rain_mm_10min) yang ditampilkan. Intensitas "setara per jam"
-// = mm per 10 menit x 6, dikategorikan dengan skala BMKG per jam, jadi semua angka dari satu data.
+// Panel utama = akumulasi harian (kategori 24 jam) dan intensitas per jam; ringkasan memuat
+// hujan 10 menit terakhir, maks, dan rata-rata. Grafik menggambar per 10 menit.
 function render() {
-  const data = rows.filter((r) => r.mm10 !== null);
-  const last = data[data.length - 1];
+  const last = rows[rows.length - 1];
+  const data = rows.filter((r) => r.mm10 !== null); // baris yang punya nilai per 10 menit
   if (!last) {
-    ["rainNowP", "rainTodayP", "rainMaxP", "rainAvgP"].forEach((id) => set(id, "-"));
+    ["rainNowP", "rainTodayP", "rainMaxP", "rainAvgP", "rain10P"].forEach((id) => set(id, "-"));
     set("rainCatP", "-");
+    set("rainCatTodayP", "-");
     set("rainLiveP", "NO DATA");
     set("rainUpdP", "--:--:--");
     set("rainOnlineP", "Belum ada data");
@@ -41,14 +42,24 @@ function render() {
     return;
   }
   const fresh = Date.now() - last.t < FRESH_MS;
-  const setara = last.mm10 * 6;
-  const [, kategori] = rainKategori(setara);
-  set("rainTodayP", last.mm10.toFixed(2));
-  set("rainNowP", setara.toFixed(1));
+  const hari = last.today ?? 0;
+  const [, kategori] = rainKategori(last.mmHour);
+  set("rainTodayP", hari.toFixed(1));
+  set("rainCatTodayP", fresh ? rainKategoriHari(hari)[1] : "DATA LAMA");
+  set("rainNowP", last.mmHour.toFixed(1));
   set("rainCatP", fresh ? kategori : "DATA LAMA");
   set("rainLiveP", fresh ? "LIVE" : "OFFLINE");
   set("rainUpdP", formatTime(last.t));
   set("rainOnlineP", fresh ? "Online" : "Tidak update");
+  const mm10Terakhir = data.length ? data[data.length - 1].mm10 : null;
+  set("rain10P", mm10Terakhir === null ? "-" : `${mm10Terakhir.toFixed(2)} mm`);
+  if (!data.length) {
+    set("rainMaxP", "-");
+    set("rainAvgP", "-");
+    set("rainCountP", "0");
+    paintChart();
+    return;
+  }
   const vals = data.map((r) => r.mm10);
   set("rainMaxP", `${Math.max(...vals).toFixed(2)} mm`);
   set("rainAvgP", `${(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)} mm`);
@@ -61,7 +72,7 @@ async function load() {
     supabase
       .from("Hydrosense table")
       .select("timestamp, rain_mm_10min, rain_mm_per_hour, rain_mm_today")
-      .not("rain_mm_10min", "is", null);
+      .not("rain_mm_per_hour", "is", null);
   const batas = batasRentang();
   let data;
   try {
@@ -82,7 +93,7 @@ async function load() {
       mm10: numeric(r.rain_mm_10min),
       today: numeric(r.rain_mm_today),
     }))
-    .filter((r) => r.t !== null && r.mm10 !== null);
+    .filter((r) => r.t !== null && r.mmHour !== null);
   render();
 }
 
