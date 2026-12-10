@@ -5,7 +5,7 @@ import { supabase, DEVICE_ID, el } from "./core.js?v=20261209c";
 
 export function initRainCal() {
   if (!el("btnRainCalMulai")) return;
-  const TOMBOL = ["btnRainCalMulai", "btnRainCalSelesai", "btnRainCalBatal"];
+  const TOMBOL = ["btnRainCalMulai", "btnRainCalSelesai", "btnRainCalBatal", "btnRainNolkan"];
 
   function setLog(text, isError) {
     const box = el("rainCalLog");
@@ -58,6 +58,10 @@ export function initRainCal() {
 
   el("btnRainCalMulai").addEventListener("click", () => kirim("mulai", {}));
   el("btnRainCalBatal").addEventListener("click", () => kirim("batal", {}));
+  el("btnRainNolkan")?.addEventListener("click", () => {
+    if (!confirm("Nolkan total hujan hari ini di alat? (Riwayat yang sudah tersimpan di database tidak ikut terhapus.)")) return;
+    kirim("nolkan", {});
+  });
   el("btnRainCalSelesai").addEventListener("click", () => {
     const v = Number(el("rainCalVolume").value);
     if (!(v >= 1 && v <= 5000)) return setLog("Isi volume air 1-5000 mL.", true);
