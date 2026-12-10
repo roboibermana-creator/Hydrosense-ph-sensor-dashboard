@@ -245,10 +245,10 @@
               </div>
               <div class="kpi-jam">Terakhir <b id="rainLastUpdate">-</b></div>
               <div class="kpi-val">
-                <b id="rainToday">-</b><span>mm hari ini</span>
+                <b id="rainToday">-</b><span>mm per 10 menit</span>
               </div>
               <div class="kpi-sub">
-                Saat ini <b id="rainNow">-</b> mm/jam · total 24 jam: <b id="rainCatToday">-</b>
+                Setara <b id="rainNow">-</b> mm/jam
               </div>
               <div class="kpi-bar">
                 <div class="fill" id="rainFill" style="width: 0%"></div>
@@ -660,18 +660,18 @@
         <!-- PAGE: RAIN GAUGE -->
         <main class="dashboard-grid page-content" id="page-rain-gauge" data-min-role="tamu">
           <section class="data-panel ph-panel">
-            <div class="panel-heading"><span>HUJAN HARI INI</span><i>AKUMULASI</i></div>
+            <div class="panel-heading"><span>HUJAN 10 MENIT TERAKHIR</span><i>PER 10 MENIT</i></div>
             <div class="reading">
               <svg class="reading-icon" viewBox="0 0 24 24" fill="none" stroke="#0b5cad" stroke-width="1.6" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" stroke-linejoin="round"/></svg>
               <div><strong id="rainTodayP">-</strong><span>mm</span></div>
             </div>
             <div class="panel-footer">
-              <span>KATEGORI (24 JAM):</span><b id="rainCatTodayP">-</b
+              <span>UPDATE:</span><b id="rainUpdP">--:--:--</b
               ><span class="signal amber">&#9679; &#9679; &#9679;</span>
             </div>
           </section>
           <section class="data-panel voltage-panel">
-            <div class="panel-heading"><span>HUJAN SAAT INI</span><i id="rainLiveP">--</i></div>
+            <div class="panel-heading"><span>INTENSITAS (SETARA PER JAM)</span><i id="rainLiveP">--</i></div>
             <div class="reading">
               <svg class="reading-icon" viewBox="0 0 24 24" fill="none" stroke="#0b5cad" stroke-width="1.6" aria-hidden="true"><path d="M7 15a5 5 0 0 1-.5-10A6 6 0 0 1 18 6a4 4 0 0 1-1 8" stroke-linecap="round"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke-linecap="round"/></svg>
               <div><strong id="rainNowP">-</strong><span>mm/jam</span></div>
@@ -697,8 +697,8 @@
               </div>
               <dl class="stats-list">
                 <div><dt>STATUS SENSOR</dt><dd id="rainOnlineP">--</dd></div>
-                <div><dt>MAKS. INTENSITAS</dt><dd id="rainMaxP">--</dd></div>
-                <div><dt>RATA-RATA</dt><dd id="rainAvgP">--</dd></div>
+                <div><dt>MAKS. PER 10 MENIT</dt><dd id="rainMaxP">--</dd></div>
+                <div><dt>RATA-RATA PER 10 MENIT</dt><dd id="rainAvgP">--</dd></div>
                 <div><dt>JUMLAH DATA</dt><dd id="rainCountP">--</dd></div>
               </dl>
               <p class="terminal-note">&gt; SENSOR SEN0575 · DATA DARI SUPABASE</p>
