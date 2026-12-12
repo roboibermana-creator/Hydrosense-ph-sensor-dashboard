@@ -1,5 +1,6 @@
 // Kartu curah hujan (kolom rain_* di tabel 'Hydrosense table').
-import { supabase, numeric, parseTimestamp, saringSlot, RAIN_MIN_KETUKAN } from "./core.js?v=20261210b";
+import { supabase, numeric, parseTimestamp, saringSlot, RAIN_MIN_KETUKAN, state, DEVICE_ID } from "./core.js?v=20261210b";
+import { alatSegar } from "./alat-status.js?v=20261210b";
 import { hmiSetKpi, jamData } from "./dashboard.js?v=20261210b";
 
 
@@ -12,10 +13,9 @@ import { hmiSetKpi, jamData } from "./dashboard.js?v=20261210b";
 //    100-150 sangat lebat, >150 ekstrem.
 const RAIN_TABLE = "Hydrosense table";
 
-// Saringan angin/gangguan: ketukan sedikit dalam satu selang 10 menit tidak diakumulasi.
-// Slot dengan kurang dari RAIN_MIN_KETUKAN ketukan (mm per ketukan = RAIN_MM_PER_TIP) dianggap 0.
+// Saringan angin/gangguan kini dijalankan di alat (lihat core.js); saringSlot hanya meneruskan.
 export { saringSlot, RAIN_MIN_KETUKAN };
-// Akumulasi hari ini (sejak 00:00 WITA) & 60 menit terakhir dari slot 10 menit yang sudah disaring.
+// Akumulasi hari ini (sejak 00:00 WITA) & 60 menit terakhir dari slot kiriman (3 menit).
 export async function hujanTersaring() {
   const WITA = 8 * 3600000;
   const awalHari = Math.floor((Date.now() + WITA) / 86400000) * 86400000 - WITA;
@@ -55,6 +55,18 @@ export function rainKategoriHari(mm) {
   if (mm < 150) return ["alarm", "SANGAT LEBAT"];
   return ["alarm", "EKSTREM"];
 }
+// Alat masih hidup? Pakai denyut dari countdown.js bila ada, kalau tidak (mis. halaman tamu)
+// baca langsung heartbeat_at di tabel devices.
+async function alatHidup() {
+  if (state.hb && Number.isFinite(state.hb.hbMs)) return alatSegar(new Date(state.hb.hbMs).toISOString());
+  const { data, error } = await supabase
+    .from("devices")
+    .select("heartbeat_at")
+    .eq("project", "hydrosense")
+    .eq("name", DEVICE_ID)
+    .maybeSingle();
+  return !error && !!data && alatSegar(data.heartbeat_at);
+}
 async function refreshRain() {
   const set = (id, v) => {
     const el = document.getElementById(id);
@@ -70,14 +82,25 @@ async function refreshRain() {
     if (error) throw error;
     const row = data && data[0];
     const ms = parseTimestamp(row?.timestamp);
-    const fresh = ms !== null && Date.now() - ms < 15 * 60000;
+    // Alat hanya mengirim baris hujan bila ada ketukan terkonfirmasi. Jadi "tidak ada baris
+    // baru" bisa berarti tidak hujan. Bedakan dari alat mati lewat denyut tabel devices.
+    const barisSegar = ms !== null && Date.now() - ms < 15 * 60000;
+    let alatOnline = false;
+    if (!barisSegar) {
+      try {
+        alatOnline = await alatHidup();
+      } catch (e) {
+        alatOnline = false;
+      }
+    }
+    const fresh = barisSegar || alatOnline;
     const mm = numeric(row?.rain_mm_per_hour);
     if (!row || mm === null) throw new Error("kosong");
     // Angka utama = akumulasi harian (kategori BMKG 24 jam di pil). Di bawahnya hujan per
-    // 10 menit dan intensitas per jam (jendela 60 menit alat), semuanya dari baris terakhir.
+    // 3 menit dan intensitas per jam (jendela 60 menit alat), semuanya dari baris terakhir.
     let hari = numeric(row.rain_mm_today) ?? 0;
     let mmJam = mm;
-    const mm10 = saringSlot(numeric(row.rain_mm_10min));
+    const mm10 = barisSegar ? saringSlot(numeric(row.rain_mm_10min)) : alatOnline ? 0 : null;
     try {
       const t = await hujanTersaring(); // akumulasi tanpa slot ber-ketukan sedikit
       hari = t.hari;
@@ -90,7 +113,7 @@ async function refreshRain() {
     set("rainToday", hari.toFixed(1));
     set("rain10", mm10 === null ? "-" : mm10.toFixed(2));
     set("rainNow", mmJam.toFixed(1));
-    set("rainStatusText", fresh ? "Online" : "Tidak update");
+    set("rainStatusText", barisSegar ? "Online" : alatOnline ? "Online, tidak hujan" : "Tidak update");
     set("rainLastUpdate", jamData(row.timestamp));
     document.getElementById("rainFill").style.width = Math.min(100, hari) + "%"; // skala 0-100 mm/hari
   } catch (e) {
