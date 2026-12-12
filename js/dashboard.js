@@ -9,9 +9,20 @@ import { setelan, muatSetelan, pasangEditorGrafik } from "./batas.js?v=20261210b
 
 // Sumbu Y otomatis mengikuti data (rentangRapi); ini rentang tersempit tiap metrik.
 const SPAN_MIN = { ph: 1, tss: 20, wl: 20, rain: 5, temp: 5 };
-// Radar hanya syarat siklus: yang ditampilkan tinggi air (cm) = tinggi kolam - jarak radar.
+// Radar hanya syarat siklus: yang ditampilkan tinggi air (cm) = tinggi sensor - jarak radar.
 // Alat mengirim persen terhadap tinggi kolam (devices.max_air_cm), jadi cm = persen x tinggi.
 const kolam = { max: 500, min: 20 };
+// KOREKSI ARAH RADAR (sementara, sampai firmware diperbaiki):
+// Firmware menganggap 4 mA = jarak 0 (dekat), padahal radar terpasang memakai 20 mA = jarak 0.
+// Terbukti dari data: saat air surut "jarak" versi firmware (distance_cm) ikut turun.
+// Dashboard menghitung balik:
+//   jarak versi firmware = max - persen x max  (= (mA - 4) / 16 x rentang)
+//   jarak asli           = rentang - jarak versi firmware
+//   tinggi air           = tinggi sensor ke dasar kolam - jarak asli
+// tinggiSensorCm diambil dari bacaan radar saat kolam KERING 12 Des 2026 (500 - ~270 = ~230 cm).
+// Ganti angka ini bila hasil ukur meteran dari sensor ke dasar kolam berbeda.
+// Setelah firmware diperbaiki, set balikArah = false.
+const RADAR = { balikArah: true, rentangCm: 500, tinggiSensorCm: 230 };
 
 const SUMBU_PER_KANVAS = { "#teleChart": "ph", "#tssChart": "tss", "#wlChart": "wl" };
 
@@ -52,8 +63,15 @@ async function riwayat(nama, kolom, penanda) {
 
 const keCm = (persen) => {
   const p = numeric(persen);
-  return p === null ? null : (p / 100) * kolam.max;
+  if (p === null) return null;
+  const tinggiFirmware = (p / 100) * kolam.max;
+  if (!RADAR.balikArah) return tinggiFirmware;
+  const jarakFirmware = kolam.max - tinggiFirmware;
+  const jarakAsli = RADAR.rentangCm - jarakFirmware;
+  return Math.min(RADAR.tinggiSensorCm, Math.max(0, RADAR.tinggiSensorCm - jarakAsli));
 };
+// Skala kartu tinggi air = tinggi sensor (bukan rentang radar) saat koreksi aktif.
+const skalaKolam = () => (RADAR.balikArah ? RADAR.tinggiSensorCm : kolam.max);
 
 const getSensorHistory = () =>
   riwayat("sensor", "timestamp, ph, tss, water_temperature, water_level", "tss");
@@ -131,8 +149,8 @@ function updateLevel(levelEntries) {
   document.querySelector("#wlStatusSummaryText").textContent =
     wl === null ? "-" : jamData(levelEntries.at(-1).timestamp);
   document.querySelector("#wlMinText").textContent = kolam.min.toFixed(0);
-  document.querySelector("#wlMaxText").textContent = kolam.max.toFixed(0);
-  document.querySelector("#wlMinMark").style.left = Math.min(100, (kolam.min / kolam.max) * 100) + "%";
+  document.querySelector("#wlMaxText").textContent = skalaKolam().toFixed(0);
+  document.querySelector("#wlMinMark").style.left = Math.min(100, (kolam.min / skalaKolam()) * 100) + "%";
 
   const vals = levelEntries.map((e) => e.wl).filter((v) => v !== null);
   const avg = vals.length
@@ -590,7 +608,7 @@ function updateDashboardHmi(latest, entries, levelEntries, isConnected) {
       tss === null ? `batas ${HMI_LIMIT.tss.max} mg/L` : `${pct.toFixed(0)}% dari batas ${HMI_LIMIT.tss.max} mg/L`;
   }
   const wlFill = document.getElementById("wlFill");
-  if (wlFill) wlFill.style.width = (wl === null ? 0 : Math.min(100, (wl / kolam.max) * 100)) + "%";
+  if (wlFill) wlFill.style.width = (wl === null ? 0 : Math.min(100, (wl / skalaKolam()) * 100)) + "%";
 
   const lastMs = parseTimestamp(latest?.timestamp);
   document.getElementById("dashLastUpdate").textContent =
