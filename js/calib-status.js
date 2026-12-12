@@ -54,30 +54,65 @@ const setText = (ids, text) =>
   });
 
 async function loadPanel() {
-  const { data, error } = await supabase
-    .from("device_commands")
-    .select("id, perintah, created_at")
-    .eq("type", "ph_cal")
-    .eq("status", "sukses")
-    .order("id", { ascending: false })
-    .limit(200);
-  if (error) {
-    console.error("Gagal baca status panel kalibrasi:", error.message);
+  const [cmd, mp] = await Promise.all([
+    supabase
+      .from("device_commands")
+      .select("id, perintah, created_at")
+      .eq("type", "ph_cal")
+      .eq("status", "sukses")
+      .order("id", { ascending: false })
+      .limit(200),
+    // Kalibrasi lewat alat Modbus Poll Portable (dicatat manual dari halaman Kalibrasi).
+    supabase
+      .from("calibration")
+      .select("titik, aksi, created_at")
+      .eq("sensor", "ph")
+      .eq("source", "modbus_poll")
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (cmd.error) {
+    console.error("Gagal baca status panel kalibrasi:", cmd.error.message);
     return;
   }
-  const rows = data || [];
-  const resetId = rows.find((r) => r.perintah === "reset")?.id ?? -1;
+  const rows = cmd.data || [];
+  const reset = rows.find((r) => r.perintah === "reset");
+  const resetId = reset?.id ?? -1;
+  const resetMs = reset ? parseTimestamp(reset.created_at) : -Infinity;
+  // Sesi Modbus Poll terbaru (setelah reset terakhir). Kalibrasi lewat Modbus Poll menulis ulang
+  // kalibrasi di probe, jadi kalibrasi dashboard yang LEBIH LAMA dari sesi itu tidak dihitung lagi.
+  const mpRows = mp.error ? [] : mp.data || [];
+  const mpMs = mpRows.length ? parseTimestamp(mpRows[0].created_at) : null;
+  const sesiMp = mpMs !== null && mpMs > resetMs ? mpRows.filter((r) => parseTimestamp(r.created_at) === mpMs) : [];
+  const batasMs = sesiMp.length ? mpMs : -Infinity;
+  const TITIK = { kalibrasi_ph4: "ph4", kalibrasi_ph7: "ph7", kalibrasi_ph10: "ph10" };
   let jumlah = 0;
+  let pakaiMp = false;
   for (const [perintah, ids] of PANEL) {
-    const r = rows.find((x) => x.perintah === perintah && x.id > resetId);
-    if (r) jumlah++;
-    setText(ids, r ? "OK " + formatDate(parseTimestamp(r.created_at)) : "--");
+    const r = rows.find(
+      (x) => x.perintah === perintah && x.id > resetId && parseTimestamp(x.created_at) > batasMs,
+    );
+    const m = sesiMp.find((x) => x.titik === TITIK[perintah] && x.aksi === "kalibrasi");
+    const v = sesiMp.find((x) => x.titik === TITIK[perintah] && x.aksi === "verifikasi");
+    let teks = "--";
+    if (r) {
+      jumlah++;
+      teks = "OK " + formatDate(parseTimestamp(r.created_at));
+    } else if (m) {
+      jumlah++;
+      pakaiMp = true;
+      teks = "OK " + formatDate(mpMs) + " · MP";
+    } else if (v) {
+      pakaiMp = true;
+      teks = "VERIF " + formatDate(mpMs) + " · MP";
+    }
+    setText(ids, teks);
   }
   const judul =
     jumlah >= 2 ? "PROBE CALIBRATED" : jumlah === 1 ? "OFFSET ONLY (1 TITIK)" : "NOT CALIBRATED";
   const note =
     jumlah >= 2
-      ? jumlah + " titik kalibrasi aktif"
+      ? jumlah + " titik kalibrasi aktif" + (pakaiMp ? " (Modbus Poll)" : "")
       : jumlah === 1
         ? "Tambah 1 titik lagi untuk koreksi slope"
         : "Belum ada titik kalibrasi";

@@ -1,0 +1,209 @@
+// Halaman Kalibrasi (operator):
+//  1. LIVE SENSOR: pH, TSS, dan tinggi air terkini sebelum/selama kalibrasi.
+//     Selama halaman ini dibuka di MODE MANUAL, alat membaca pH, TSS, dan radar tiap 15 dtk (WiFi) /
+//     30 dtk (GSM) dan menulisnya ke devices.live_* (firmware Tasks.cpp + migrasi 0024).
+//     Bacaan live TIDAK masuk riwayat.
+//  2. CATAT KALIBRASI MODBUS POLL: kalibrasi pH lewat alat Modbus Poll Portable tidak lewat ESP,
+//     jadi dicatat manual ke tabel calibration (source = 'modbus_poll'). Panel Calibration Status
+//     (calib-status.js) ikut membaca catatan ini.
+import { supabase, DEVICE_ID, el, parseTimestamp, formatDate, formatTime } from "./core.js?v=20261210b";
+
+const RENTANG_RADAR_CM = 500; // tinggi air = persen x rentang (firmware: tinggi = 500 - jarak asli)
+const BATAS_SEGAR_MS = 90000;
+
+const kotak = (id, judul, isi, sub) => `
+  <div style="flex:1;min-width:120px;padding:10px;border:1px solid var(--line, #d0d7de);border-radius:8px">
+    <div style="font-size:11px;opacity:.75;letter-spacing:.04em">${judul}</div>
+    <div id="${id}" style="font-size:26px;font-weight:700;margin-top:2px">--</div>
+    <div id="${id}Sub" style="font-size:11px;opacity:.75">${sub}</div>
+  </div>`;
+
+const HTML_LIVE = `
+  <div class="panel-heading"><span>LIVE SENSOR</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${kotak("livePh", "pH", "--", "suhu -- · mV --")}
+    ${kotak("liveTss", "TSS (mg/L)", "--", "raw --")}
+    ${kotak("liveLevel", "TINGGI AIR (cm)", "--", "jarak --")}
+  </div>
+  <div class="calibration-rows" style="margin-top:8px">
+    <div><span>Status</span><b id="liveStatus">--</b></div>
+    <div><span>Diperbarui</span><b id="liveUmur">--</b></div>
+  </div>
+  <div style="margin-top:6px;font-size:11px;opacity:.8">
+    Selama halaman ini terbuka di MODE MANUAL, alat membaca pH, TSS, dan radar tiap 15 detik (WiFi)
+    atau 30 detik (GSM). Angka ini hanya untuk dilihat saat kalibrasi dan TIDAK disimpan ke riwayat.
+    Tunggu angka stabil sebelum menekan tombol kalibrasi.
+  </div>`;
+
+const HTML_MP = `
+  <div class="panel-heading"><span>CATAT KALIBRASI MODBUS POLL</span></div>
+  <div style="font-size:11px;opacity:.8">
+    Kalibrasi pH dengan alat Modbus Poll Portable ditulis langsung ke probe, tidak lewat ESP, jadi tidak
+    tercatat otomatis. Isi setelah selesai kalibrasi di lapangan supaya Calibration Status ikut ter-update.
+  </div>
+  <label style="display:block;font-size:12px;margin-top:8px">Tanggal &amp; jam kalibrasi
+    <input type="datetime-local" id="mpWaktu" style="width:100%" /></label>
+  <div style="margin-top:8px;font-size:12px;display:grid;gap:4px">
+    <label><input type="checkbox" id="mpT1" checked /> Titik 1: buffer pH 4.01 (Tulis T1)</label>
+    <label><input type="checkbox" id="mpT2" checked /> Titik 2: buffer pH 9.18 (Tulis T2)</label>
+    <label><input type="checkbox" id="mpVer" checked /> Verifikasi: buffer pH 6.86</label>
+  </div>
+  <label style="display:block;font-size:12px;margin-top:8px">Error verifikasi (pH, opsional, mis. 0.04 atau -0.03)
+    <input type="number" step="0.01" min="-2" max="2" id="mpError" style="width:100%" /></label>
+  <button type="button" id="btnMpSimpan" class="calibrate-button" style="width:100%;margin-top:8px">
+    CATAT KALIBRASI MODBUS POLL
+  </button>
+  <div class="calibration-rows" style="margin-top:8px">
+    <div><span>Catatan terakhir</span><b id="mpTerakhir">--</b></div>
+  </div>
+  <div class="warning" id="mpLog" style="margin-top:8px">&gt; SIAP</div>`;
+
+function sisip(id, html, sebelum, acuan) {
+  if (el(id) || !acuan) return null;
+  const s = document.createElement("section");
+  s.className = "data-panel calibration-panel";
+  s.id = id;
+  s.innerHTML = html;
+  if (sebelum) acuan.parentNode.insertBefore(s, acuan);
+  else acuan.parentNode.insertBefore(s, acuan.nextSibling);
+  return s;
+}
+
+const angka = (v) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+const fmt = (v, d) => (v === null ? "--" : v.toFixed(d));
+
+function halamanTerbuka() {
+  const p = el("page-kalibrasi");
+  return !!p && p.classList.contains("active") && !document.hidden;
+}
+
+async function muatLive() {
+  if (!halamanTerbuka()) return;
+  const { data, error } = await supabase
+    .from("devices")
+    .select("*")
+    .eq("project", "hydrosense")
+    .eq("name", DEVICE_ID)
+    .maybeSingle();
+  if (error || !data) {
+    el("liveStatus").textContent = "GAGAL MEMBACA";
+    return;
+  }
+  const adaKolom = "live_at" in data;
+  const ph = angka(data.live_ph);
+  const suhu = angka(data.live_suhu);
+  const mv = angka(data.live_ph_mv);
+  const tss = angka(data.live_tss);
+  const raw = angka(data.live_tss_raw ?? data.tss_raw);
+  const pct = angka(data.live_level_pct);
+  const jarak = angka(data.live_jarak_cm);
+  el("livePh").textContent = fmt(ph, 2);
+  el("livePhSub").textContent = `suhu ${fmt(suhu, 1)} °C · ${fmt(mv, 1)} mV`;
+  el("liveTss").textContent = fmt(tss, 1);
+  el("liveTssSub").textContent = `raw ${fmt(raw, 2)}`;
+  el("liveLevel").textContent = pct === null ? "--" : ((pct / 100) * RENTANG_RADAR_CM).toFixed(0);
+  el("liveLevelSub").textContent = `jarak radar ${fmt(jarak, 0)} cm`;
+
+  const ms = parseTimestamp(data.live_at);
+  const umur = ms === null ? null : Date.now() - ms;
+  el("liveUmur").textContent =
+    ms === null ? "belum ada" : `${formatDate(ms)} ${formatTime(ms)} (${Math.max(0, Math.round(umur / 1000))} dtk lalu)`;
+  const hb = parseTimestamp(data.heartbeat_at);
+  const online = hb !== null && Date.now() - hb < BATAS_SEGAR_MS;
+  let st;
+  if (!adaKolom) st = "PERLU MIGRASI 0024 + FIRMWARE BARU";
+  else if (!online) st = "ALAT OFFLINE";
+  else if (data.mode === "otomatis") st = "MODE OTOMATIS: LIVE HANYA DI MODE MANUAL";
+  else if (umur !== null && umur < BATAS_SEGAR_MS) st = "LIVE";
+  else st = "MENUNGGU BACAAN ALAT (15-30 DTK)";
+  const s = el("liveStatus");
+  s.textContent = st;
+  s.style.color = st === "LIVE" ? "var(--neon)" : "var(--orange)";
+  const basi = st !== "LIVE";
+  ["livePh", "liveTss", "liveLevel"].forEach((id) => (el(id).style.opacity = basi ? "0.45" : "1"));
+}
+
+// ---------------- Catat kalibrasi Modbus Poll ----------------
+function isiWaktuSekarang() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  el("mpWaktu").value = d.toISOString().slice(0, 16);
+}
+const logMp = (t, galat) => {
+  const b = el("mpLog");
+  b.textContent = "> " + t;
+  b.style.color = galat ? "var(--orange)" : "";
+};
+
+async function muatTerakhirMp() {
+  const { data, error } = await supabase
+    .from("calibration")
+    .select("titik, aksi, nilai, created_at")
+    .eq("sensor", "ph")
+    .eq("source", "modbus_poll")
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error) {
+    el("mpTerakhir").textContent = "--";
+    return;
+  }
+  const rows = data || [];
+  if (!rows.length) {
+    el("mpTerakhir").textContent = "belum ada";
+    return;
+  }
+  const t0 = rows[0].created_at;
+  const sesi = rows.filter((r) => r.created_at === t0);
+  const nama = { ph4: "4.01", ph7: "6.86", ph10: "9.18" };
+  const bagian = sesi.map((r) => (r.aksi === "verifikasi" ? "verif " : "") + (nama[r.titik] || r.titik));
+  el("mpTerakhir").textContent = `${formatDate(t0)} ${formatTime(t0).slice(0, 5)} (${bagian.join(", ")})`;
+}
+
+async function simpanMp() {
+  const btn = el("btnMpSimpan");
+  const waktu = el("mpWaktu").value ? new Date(el("mpWaktu").value) : null;
+  if (!waktu || Number.isNaN(waktu.getTime())) return logMp("Isi tanggal dan jam kalibrasi.", true);
+  if (waktu.getTime() > Date.now() + 5 * 60000) return logMp("Tanggal kalibrasi tidak boleh di masa depan.", true);
+  const t1 = el("mpT1").checked, t2 = el("mpT2").checked, ver = el("mpVer").checked;
+  if (!t1 && !t2) return logMp("Centang minimal satu titik kalibrasi (4.01 atau 9.18).", true);
+  const errStr = el("mpError").value;
+  const err = errStr === "" ? null : Number(errStr);
+  if (err !== null && (!Number.isFinite(err) || Math.abs(err) > 2)) return logMp("Error verifikasi harus antara -2 dan +2.", true);
+  const created_at = waktu.toISOString();
+  const dasar = { device_id: DEVICE_ID, sensor: "ph", sample_index: 0, source: "modbus_poll", created_at };
+  const rows = [];
+  if (t1) rows.push({ ...dasar, titik: "ph4", aksi: "kalibrasi", nilai: 4.01 });
+  if (t2) rows.push({ ...dasar, titik: "ph10", aksi: "kalibrasi", nilai: 9.18 });
+  if (ver) rows.push({ ...dasar, titik: "ph7", aksi: "verifikasi", nilai: err === null ? null : +(6.86 + err).toFixed(3) });
+  const ringkas = [t1 && "4.01", t2 && "9.18", ver && "verif 6.86"].filter(Boolean).join(", ");
+  if (!confirm(`Catat kalibrasi Modbus Poll ${formatDate(created_at)} ${formatTime(created_at).slice(0, 5)} (${ringkas})?`)) return;
+  btn.disabled = true;
+  try {
+    const { error } = await supabase.from("calibration").insert(rows);
+    if (error) throw error;
+    logMp(`Tercatat: ${ringkas}. Calibration Status sudah diperbarui.`, false);
+    window.dispatchEvent(new Event("ph-cal-done"));
+    muatTerakhirMp();
+  } catch (e) {
+    logMp("Gagal menyimpan: " + e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+export function initKalibrasiLive() {
+  const status = el("calibration");
+  if (!status) return;
+  if (sisip("livePanel", HTML_LIVE, true, status)) {
+    muatLive();
+    setInterval(muatLive, 3000);
+    document.addEventListener("visibilitychange", muatLive);
+    // Saat pindah ke halaman Kalibrasi, langsung muat tanpa menunggu 3 dtk.
+    new MutationObserver(muatLive).observe(el("page-kalibrasi"), { attributes: true, attributeFilter: ["class"] });
+  }
+  if (sisip("mpCalPanel", HTML_MP, false, status)) {
+    isiWaktuSekarang();
+    el("btnMpSimpan").addEventListener("click", simpanMp);
+    muatTerakhirMp();
+  }
+}

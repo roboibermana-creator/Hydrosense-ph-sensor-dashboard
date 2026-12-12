@@ -95,4 +95,7 @@ if (role === "operator") {
   initMinAir();
   initJaringan();
   initRainCal();
+  // Live sensor & catatan kalibrasi Modbus Poll di halaman Kalibrasi.
+  const { initKalibrasiLive } = await import("./kalibrasi-live.js?v=20261213a");
+  initKalibrasiLive();
 }
