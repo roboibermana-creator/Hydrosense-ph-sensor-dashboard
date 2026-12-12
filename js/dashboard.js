@@ -22,7 +22,7 @@ const kolam = { max: 500, min: 20 };
 // tinggiSensorCm diambil dari bacaan radar saat kolam KERING 12 Des 2026 (500 - ~270 = ~230 cm).
 // Ganti angka ini bila hasil ukur meteran dari sensor ke dasar kolam berbeda.
 // Setelah firmware diperbaiki, set balikArah = false.
-const RADAR = { balikArah: true, rentangCm: 500, tinggiSensorCm: 230 };
+const RADAR = { balikArah: true, rentangCm: 500, tinggiSensorCm: 500 }; // tinggi = 500 - jarak asli (tanpa offset dasar kolam)
 
 const SUMBU_PER_KANVAS = { "#teleChart": "ph", "#tssChart": "tss", "#wlChart": "wl" };
 
