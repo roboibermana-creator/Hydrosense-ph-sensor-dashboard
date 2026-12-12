@@ -21,8 +21,10 @@ const kolam = { max: 500, min: 20 };
 //   tinggi air           = tinggi sensor ke dasar kolam - jarak asli
 // tinggiSensorCm diambil dari bacaan radar saat kolam KERING 12 Des 2026 (500 - ~270 = ~230 cm).
 // Ganti angka ini bila hasil ukur meteran dari sensor ke dasar kolam berbeda.
-// Setelah firmware diperbaiki, set balikArah = false.
-const RADAR = { balikArah: true, rentangCm: 500, tinggiSensorCm: 500 }; // tinggi = 500 - jarak asli (tanpa offset dasar kolam)
+// Firmware baru (tinggi = 500 - jarak asli) dipasang 13 Des 2026. Koreksi arah HANYA untuk data
+// sebelum firmwareBaruSejak (data firmware lama tetap tampil benar); data sesudahnya dipakai apa adanya.
+// Ubah jam di bawah bila waktu pemasangan ESP berbeda.
+const RADAR = { rentangCm: 500, tinggiSensorCm: 500, firmwareBaruSejak: Date.parse("2026-12-13T05:30:00+07:00") };
 
 const SUMBU_PER_KANVAS = { "#teleChart": "ph", "#tssChart": "tss", "#wlChart": "wl" };
 
@@ -61,17 +63,19 @@ async function riwayat(nama, kolom, penanda) {
   return baris;
 }
 
-const keCm = (persen) => {
+const keCm = (persen, waktu) => {
   const p = numeric(persen);
   if (p === null) return null;
   const tinggiFirmware = (p / 100) * kolam.max;
-  if (!RADAR.balikArah) return tinggiFirmware;
+  const ms = parseTimestamp(waktu);
+  const firmwareLama = ms !== null && ms < RADAR.firmwareBaruSejak;
+  if (!firmwareLama) return tinggiFirmware;
   const jarakFirmware = kolam.max - tinggiFirmware;
   const jarakAsli = RADAR.rentangCm - jarakFirmware;
   return Math.min(RADAR.tinggiSensorCm, Math.max(0, RADAR.tinggiSensorCm - jarakAsli));
 };
-// Skala kartu tinggi air = tinggi sensor (bukan rentang radar) saat koreksi aktif.
-const skalaKolam = () => (RADAR.balikArah ? RADAR.tinggiSensorCm : kolam.max);
+// Skala kartu tinggi air = rentang radar.
+const skalaKolam = () => kolam.max;
 
 const getSensorHistory = () =>
   riwayat("sensor", "timestamp, ph, tss, water_temperature, water_level", "tss");
@@ -79,7 +83,7 @@ const getSensorHistory = () =>
 // Tinggi air dari semua baris yang membawa level (baris sensor maupun baris level-only).
 async function getLevelHistory() {
   const baris = await riwayat("level", "timestamp, water_level", "water_level");
-  return baris.map((r) => ({ timestamp: r.timestamp, wl: keCm(r.water_level) }));
+  return baris.map((r) => ({ timestamp: r.timestamp, wl: keCm(r.water_level, r.timestamp) }));
 }
 
 // Hujan per selang 10 menit (mm) untuk tab "Hujan".
@@ -416,7 +420,7 @@ async function refreshDashboard() {
     state.latestSensorSnapshot = latest;
     const entries = historyRows
       .map(normalizeSensorRow)
-      .map((entry) => ({ ...entry, wl: keCm(entry.wl) }))
+      .map((entry) => ({ ...entry, wl: keCm(entry.wl, entry.timestamp) }))
       .filter((entry) => entry.timestamp)
       .sort(
         (a, b) =>
