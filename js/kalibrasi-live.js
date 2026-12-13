@@ -44,9 +44,9 @@ const HTML_MP = `
   <label style="display:block;font-size:12px;margin-top:8px">Tanggal &amp; jam kalibrasi
     <input type="datetime-local" id="mpWaktu" style="width:100%" /></label>
   <div style="margin-top:8px;font-size:12px;display:grid;gap:4px">
-    <label><input type="checkbox" id="mpT1" checked /> Titik 1: buffer pH 4.01 (Tulis T1)</label>
-    <label><input type="checkbox" id="mpT2" checked /> Titik 2: buffer pH 9.18 (Tulis T2)</label>
-    <label><input type="checkbox" id="mpVer" checked /> Verifikasi: buffer pH 6.86</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT1" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik 1: buffer pH 4.01 (Tulis T1)</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT2" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik 2: buffer pH 9.18 (Tulis T2)</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpVer" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Verifikasi: buffer pH 6.86</label>
   </div>
   <label style="display:block;font-size:12px;margin-top:8px">Error verifikasi (pH, opsional, mis. 0.04 atau -0.03)
     <input type="number" step="0.01" min="-2" max="2" id="mpError" style="width:100%" /></label>
