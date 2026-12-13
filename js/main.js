@@ -35,7 +35,7 @@ const { initKolam } = await import("./kolam.js?v=20261210b");
 initKolam();
 
 // Status kalibrasi pH di Dashboard Utama (baca saja, untuk semua peran).
-const { initCalibStatus } = await import("./calib-status.js?v=20261210b");
+const { initCalibStatus } = await import("./calib-status.js?v=20261213b");
 initCalibStatus();
 
 if (role !== "operator") {
