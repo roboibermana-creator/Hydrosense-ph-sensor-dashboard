@@ -58,6 +58,14 @@ if (role === "tamu" || role === "operator") {
 if (role === "operator") {
   const { initPumpLog } = await import("./pump-log.js?v=20261210b");
   initPumpLog();
+  // Live sensor & catatan kalibrasi Modbus Poll di halaman Kalibrasi. Dimuat lebih dulu dan
+  // terpisah, supaya galat di modul lain tidak membuat panel ini hilang.
+  try {
+    const { initKalibrasiLive } = await import("./kalibrasi-live.js?v=20261213b");
+    initKalibrasiLive();
+  } catch (e) {
+    console.error("Panel live sensor gagal dimuat:", e);
+  }
   const [
     { initControl },
     { initCalibrationTss },
@@ -95,7 +103,4 @@ if (role === "operator") {
   initMinAir();
   initJaringan();
   initRainCal();
-  // Live sensor & catatan kalibrasi Modbus Poll di halaman Kalibrasi.
-  const { initKalibrasiLive } = await import("./kalibrasi-live.js?v=20261213a");
-  initKalibrasiLive();
 }
