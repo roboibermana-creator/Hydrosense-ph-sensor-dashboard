@@ -38,18 +38,19 @@ const HTML_LIVE = `
 const HTML_MP = `
   <div class="panel-heading"><span>CATAT KALIBRASI MODBUS POLL</span></div>
   <div style="font-size:11px;opacity:.8">
-    Kalibrasi pH dengan alat Modbus Poll Portable ditulis langsung ke probe, tidak lewat ESP, jadi tidak
-    tercatat otomatis. Isi setelah selesai kalibrasi di lapangan supaya Calibration Status ikut ter-update.
+    Kalibrasi pH dengan alat Modbus Poll Portable (titik pH 4, pH 7, pH 9/10) ditulis langsung ke probe,
+    tidak lewat ESP, jadi tidak tercatat otomatis. Isi setelah selesai kalibrasi di lapangan supaya Calibration Status ikut ter-update.
   </div>
   <label style="display:block;font-size:12px;margin-top:8px">Tanggal &amp; jam kalibrasi
     <input type="datetime-local" id="mpWaktu" style="width:100%" /></label>
   <div style="margin-top:8px;font-size:12px;display:grid;gap:4px">
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT1" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik 1: buffer pH 4.01 (Tulis T1)</label>
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT2" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik 2: buffer pH 9.18 (Tulis T2)</label>
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpVer" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Verifikasi: buffer pH 6.86</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT4" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik pH 4 (buffer 4.01)</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT7" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik pH 7 (buffer 6.86, offset)</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mpT9" checked style="width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;accent-color:var(--orange,#e0874a)" /> Titik pH 9/10, buffer
+      <select id="mpBufBasa" style="width:auto;margin-left:4px"><option value="9.18">9.18</option><option value="10.01">10.01</option></select></label>
   </div>
-  <label style="display:block;font-size:12px;margin-top:8px">Error verifikasi (pH, opsional, mis. 0.04 atau -0.03)
-    <input type="number" step="0.01" min="-2" max="2" id="mpError" style="width:100%" /></label>
+  <label style="display:block;font-size:12px;margin-top:8px">Offset pH 7 yang ditulis alat (opsional, dari layar "Tulis pH7 ...?", mis. -0.04)
+    <input type="number" step="0.01" min="-2" max="2" id="mpOffset" style="width:100%" /></label>
   <button type="button" id="btnMpSimpan" class="calibrate-button" style="width:100%;margin-top:8px">
     CATAT KALIBRASI MODBUS POLL
   </button>
@@ -138,7 +139,7 @@ const logMp = (t, galat) => {
 async function muatTerakhirMp() {
   const { data, error } = await supabase
     .from("calibration")
-    .select("titik, aksi, nilai, created_at")
+    .select("titik, aksi, nilai, cal_offset, created_at")
     .eq("sensor", "ph")
     .eq("source", "modbus_poll")
     .order("created_at", { ascending: false })
@@ -154,8 +155,10 @@ async function muatTerakhirMp() {
   }
   const t0 = rows[0].created_at;
   const sesi = rows.filter((r) => r.created_at === t0);
-  const nama = { ph4: "4.01", ph7: "6.86", ph10: "9.18" };
-  const bagian = sesi.map((r) => (r.aksi === "verifikasi" ? "verif " : "") + (nama[r.titik] || r.titik));
+  const nama = (r) =>
+    r.titik === "ph4" ? "pH 4" : r.titik === "ph7" ? "pH 7" + (r.cal_offset != null ? ` ${Number(r.cal_offset) >= 0 ? "+" : ""}${Number(r.cal_offset).toFixed(2)}` : "")
+      : r.titik === "ph10" ? `pH ${Number(r.nilai) > 9.5 ? "10" : "9"}` : r.titik;
+  const bagian = sesi.map((r) => (r.aksi === "verifikasi" ? "cek " : "") + nama(r));
   el("mpTerakhir").textContent = `${formatDate(t0)} ${formatTime(t0).slice(0, 5)} (${bagian.join(", ")})`;
 }
 
@@ -164,18 +167,19 @@ async function simpanMp() {
   const waktu = el("mpWaktu").value ? new Date(el("mpWaktu").value) : null;
   if (!waktu || Number.isNaN(waktu.getTime())) return logMp("Isi tanggal dan jam kalibrasi.", true);
   if (waktu.getTime() > Date.now() + 5 * 60000) return logMp("Tanggal kalibrasi tidak boleh di masa depan.", true);
-  const t1 = el("mpT1").checked, t2 = el("mpT2").checked, ver = el("mpVer").checked;
-  if (!t1 && !t2) return logMp("Centang minimal satu titik kalibrasi (4.01 atau 9.18).", true);
-  const errStr = el("mpError").value;
-  const err = errStr === "" ? null : Number(errStr);
-  if (err !== null && (!Number.isFinite(err) || Math.abs(err) > 2)) return logMp("Error verifikasi harus antara -2 dan +2.", true);
+  const t4 = el("mpT4").checked, t7 = el("mpT7").checked, t9 = el("mpT9").checked;
+  if (!t4 && !t7 && !t9) return logMp("Centang minimal satu titik.", true);
+  const basa = Number(el("mpBufBasa").value);
+  const offStr = el("mpOffset").value;
+  const off = offStr === "" ? null : Number(offStr);
+  if (off !== null && (!Number.isFinite(off) || Math.abs(off) > 2)) return logMp("Offset pH 7 harus antara -2 dan +2.", true);
   const created_at = waktu.toISOString();
-  const dasar = { device_id: DEVICE_ID, sensor: "ph", sample_index: 0, source: "modbus_poll", created_at };
+  const dasar = { device_id: DEVICE_ID, sensor: "ph", aksi: "kalibrasi", sample_index: 0, source: "modbus_poll", created_at };
   const rows = [];
-  if (t1) rows.push({ ...dasar, titik: "ph4", aksi: "kalibrasi", nilai: 4.01 });
-  if (t2) rows.push({ ...dasar, titik: "ph10", aksi: "kalibrasi", nilai: 9.18 });
-  if (ver) rows.push({ ...dasar, titik: "ph7", aksi: "verifikasi", nilai: err === null ? null : +(6.86 + err).toFixed(3) });
-  const ringkas = [t1 && "4.01", t2 && "9.18", ver && "verif 6.86"].filter(Boolean).join(", ");
+  if (t4) rows.push({ ...dasar, titik: "ph4", nilai: 4.01 });
+  if (t7) rows.push({ ...dasar, titik: "ph7", nilai: 6.86, cal_offset: off });
+  if (t9) rows.push({ ...dasar, titik: "ph10", nilai: basa });
+  const ringkas = [t4 && "pH 4", t7 && "pH 7", t9 && `pH 9/10 (${basa.toFixed(2)})`].filter(Boolean).join(", ");
   if (!confirm(`Catat kalibrasi Modbus Poll ${formatDate(created_at)} ${formatTime(created_at).slice(0, 5)} (${ringkas})?`)) return;
   btn.disabled = true;
   try {

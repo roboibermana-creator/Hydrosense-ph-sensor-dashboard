@@ -61,7 +61,7 @@ if (role === "operator") {
   // Live sensor & catatan kalibrasi Modbus Poll di halaman Kalibrasi. Dimuat lebih dulu dan
   // terpisah, supaya galat di modul lain tidak membuat panel ini hilang.
   try {
-    const { initKalibrasiLive } = await import("./kalibrasi-live.js?v=20261213b");
+    const { initKalibrasiLive } = await import("./kalibrasi-live.js?v=20261213c");
     initKalibrasiLive();
   } catch (e) {
     console.error("Panel live sensor gagal dimuat:", e);
