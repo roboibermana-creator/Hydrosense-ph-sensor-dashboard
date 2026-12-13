@@ -248,7 +248,7 @@
                 <b id="rainToday">-</b><span>mm hari ini</span>
               </div>
               <div class="kpi-sub">
-                10 menit <b id="rain10">-</b> mm · per jam <b id="rainNow">-</b> mm/jam
+                3 menit <b id="rain10">-</b> mm · per jam <b id="rainNow">-</b> mm/jam
               </div>
               <div class="kpi-bar">
                 <div class="fill" id="rainFill" style="width: 0%"></div>
@@ -686,7 +686,7 @@
               <span>RIWAYAT HUJAN</span><span class="pilih-rentang"></span>
             </div>
             <div class="chart-wrap">
-              <canvas id="rainChart" aria-label="Grafik hujan per 10 menit"></canvas>
+              <canvas id="rainChart" aria-label="Grafik hujan per 3 menit"></canvas>
             </div>
           </section>
           <aside class="right-stack">
@@ -698,12 +698,12 @@
               <dl class="stats-list">
                 <div><dt>STATUS SENSOR</dt><dd id="rainOnlineP">--</dd></div>
                 <div><dt>UPDATE TERAKHIR</dt><dd id="rainUpdP">--:--:--</dd></div>
-                <div><dt>10 MENIT TERAKHIR</dt><dd id="rain10P">--</dd></div>
-                <div><dt>MAKS. PER 10 MENIT</dt><dd id="rainMaxP">--</dd></div>
-                <div><dt>RATA-RATA PER 10 MENIT</dt><dd id="rainAvgP">--</dd></div>
+                <div><dt>3 MENIT TERAKHIR</dt><dd id="rain10P">--</dd></div>
+                <div><dt>MAKS. PER 3 MENIT</dt><dd id="rainMaxP">--</dd></div>
+                <div><dt>RATA-RATA PER 3 MENIT</dt><dd id="rainAvgP">--</dd></div>
                 <div><dt>JUMLAH DATA</dt><dd id="rainCountP">--</dd></div>
               </dl>
-              <p class="terminal-note">&gt; SENSOR SEN0575 · DATA DARI SUPABASE</p>
+              <p class="terminal-note">&gt; SENSOR SEN0575 · DATA DARI SUPABASE · <span id="rainAmbangP">AMBANG 12,4 MM/JAM / 3 MENIT (DI ALAT)</span></p>
             </section>
           </aside>
         </main>

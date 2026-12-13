@@ -3,12 +3,13 @@
 import { supabase, el, numeric, parseTimestamp, formatTime } from "./core.js?v=20261210b";
 import { drawSeries } from "./chart.js?v=20261210b";
 import { setelan } from "./batas.js?v=20261210b";
-import { rainKategori, rainKategoriHari, saringSlot, hujanTersaring } from "./rain.js?v=20261210b";
+import { rainKategori, rainKategoriHari, saringSlot, hujanTersaring, alatHidup } from "./rain.js?v=20261210b";
 import { batasRentang, onRentangBerubah, ambilSemua, ringkas } from "./range.js?v=20261210b";
 
 const LIMIT = 120;
 const FRESH_MS = 15 * 60000; // sensor dianggap online kalau data < 15 menit
 let rows = [];
+let alatOnline = false; // denyut alat (tabel devices) masih segar?
 let tersaring = null; // { hari, jam } dari slot 10 menit yang sudah disaring // [{ t, mmHour, mm10, today }] urut waktu naik
 
 const set = (id, text) => {
@@ -21,16 +22,16 @@ function paintChart() {
   if (!canvas || !canvas.offsetParent) return; // halaman sedang disembunyikan
   drawSeries(
     canvas,
-    rows.filter((r) => r.mm10 !== null).map((r) => ({ t: r.t, v: r.mm10 })), // hujan per selang 10 menit
+    rows.filter((r) => r.mm10 !== null).map((r) => ({ t: r.t, v: r.mm10 })), // hujan per selang kiriman (3 menit)
     { decimals: 2, unit: " mm", yMin: setelan("rain").yMin, yMax: setelan("rain").yMax },
   );
 }
 
 // Panel utama = akumulasi harian (kategori 24 jam) dan intensitas per jam; ringkasan memuat
-// hujan 10 menit terakhir, maks, dan rata-rata. Grafik menggambar per 10 menit.
+// hujan 3 menit terakhir, maks, dan rata-rata. Grafik menggambar per slot kiriman (3 menit).
 function render() {
   const last = rows[rows.length - 1];
-  const data = rows.filter((r) => r.mm10 !== null); // baris yang punya nilai per 10 menit
+  const data = rows.filter((r) => r.mm10 !== null); // baris yang punya nilai per slot
   if (!last) {
     ["rainNowP", "rainTodayP", "rainMaxP", "rainAvgP", "rain10P"].forEach((id) => set(id, "-"));
     set("rainCatP", "-");
@@ -42,7 +43,9 @@ function render() {
     paintChart();
     return;
   }
-  const fresh = Date.now() - last.t < FRESH_MS;
+  // Data hujan segar, ATAU alat masih berdenyut (tidak ada baris baru = tidak hujan / belum kirim).
+  const barisSegar = Date.now() - last.t < FRESH_MS;
+  const fresh = barisSegar || alatOnline;
   const hari = tersaring ? tersaring.hari : (last.today ?? 0);
   const mmJam = tersaring ? tersaring.jam : last.mmHour;
   const [, kategori] = rainKategori(mmJam);
@@ -52,9 +55,10 @@ function render() {
   set("rainCatP", fresh ? kategori : "DATA LAMA");
   set("rainLiveP", fresh ? "LIVE" : "OFFLINE");
   set("rainUpdP", formatTime(last.t));
-  set("rainOnlineP", fresh ? "Online" : "Tidak update");
+  set("rainOnlineP", barisSegar ? "Online" : alatOnline ? "Online, tidak hujan" : "Tidak update");
   const mm10Terakhir = data.length ? data[data.length - 1].mm10 : null;
-  set("rain10P", mm10Terakhir === null ? "-" : `${mm10Terakhir.toFixed(2)} mm`);
+  const mm10Tampil = barisSegar ? mm10Terakhir : alatOnline ? 0 : mm10Terakhir;
+  set("rain10P", mm10Tampil === null ? "-" : `${mm10Tampil.toFixed(2)} mm`);
   if (!data.length) {
     set("rainMaxP", "-");
     set("rainAvgP", "-");
@@ -100,6 +104,11 @@ async function load() {
     tersaring = await hujanTersaring();
   } catch (e) {
     tersaring = null;
+  }
+  try {
+    alatOnline = await alatHidup();
+  } catch (e) {
+    alatOnline = false;
   }
   render();
 }

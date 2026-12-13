@@ -57,7 +57,7 @@ export function rainKategoriHari(mm) {
 }
 // Alat masih hidup? Pakai denyut dari countdown.js bila ada, kalau tidak (mis. halaman tamu)
 // baca langsung heartbeat_at di tabel devices.
-async function alatHidup() {
+export async function alatHidup() {
   if (state.hb && Number.isFinite(state.hb.hbMs)) return alatSegar(new Date(state.hb.hbMs).toISOString());
   const { data, error } = await supabase
     .from("devices")

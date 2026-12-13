@@ -70,9 +70,14 @@ export const formatDate = (value) => {
   });
 };
 
-const RAIN_MM_PER_TIP = 0.39;
+// Hujan dikirim alat tiap 3 menit ke kolom rain_mm_10min (nama lama dipertahankan).
+// Saringan konfirmasi sudah dijalankan DI ALAT (Config.h: RAIN_AMBANG_MM_JAM = 12,4 mm/jam
+// dalam 3 menit = 3 ketukan x 0,31 mm), jadi dashboard tidak menyaring lagi supaya tidak
+// tersaring dua kali. Samakan angka di bawah bila Config.h diubah (hanya untuk keterangan).
+export const RAIN_MM_PER_TIP = 0.31;
+export const RAIN_SLOT_MENIT = 3;
+export const RAIN_AMBANG_MM_JAM = 12.4;
 export const RAIN_MIN_KETUKAN = 3;
-export function saringSlot(mm10) {
-  if (mm10 === null || mm10 === undefined) return null;
-  return mm10 < RAIN_MIN_KETUKAN * RAIN_MM_PER_TIP - 0.01 ? 0 : mm10;
+export function saringSlot(mm) {
+  return mm === null || mm === undefined ? null : mm;
 }
